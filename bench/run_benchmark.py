@@ -219,7 +219,16 @@ class BenchClient:
                     res["barge_pause_ms"] = round((pz["t"] - self.send_t[b_first]) * 1000, 1)
                     if pz.get("onset_seq") in self.send_t:
                         res["barge_pause_vad_ms"] = round((pz["t"] - self.send_t[pz["onset_seq"]]) * 1000, 1)
-                res["barge_in_ms"] = round((intr["t"] - self.send_t[b_first]) * 1000, 1)
+                cancel_ms = round((intr["t"] - self.send_t[b_first]) * 1000, 1)
+                # Confirming needs a second 32 ms frame of speech, so a cancel faster than ~25 ms after
+                # the first frame can't have been caused by this speech (a leftover onset); keep it
+                # visible in the results but out of the statistics.
+                if cancel_ms < 25:
+                    res["barge_in_suspect_ms"] = cancel_ms
+                    res["note"] = (res.get("note", "") + f" cancel {cancel_ms} ms is faster than one audio frame:"
+                                   " excluded as a measurement artifact").strip()
+                else:
+                    res["barge_in_ms"] = cancel_ms
                 if intr.get("onset_seq") in self.send_t:
                     res["barge_in_vad_ms"] = round((intr["t"] - self.send_t[intr["onset_seq"]]) * 1000, 1)
                 await self.wait(lambda: turn in self.turn_end, 5)
@@ -392,7 +401,7 @@ async def bench(args) -> None:
                 r["run"] = run
                 results.append(r)
                 print(f"[{strat or 'bench'} run {run}] {sid:14s} ttfab={r.get('ttfab_ms')} "
-                      f"barge={r.get('barge_in_ms')} correct={r.get('correct')} err={r.get('error', '')}")
+                      f"barge={r.get('barge_in_ms', r.get('barge_in_suspect_ms') and 'suspect')} correct={r.get('correct')} err={r.get('error', '')}")
                 await asyncio.sleep(args.gap + random.random() * 0.2)
         summary = summarise(results, {"server_config": {**(server_cfg or {}), **({variant[0]: strat} if variant else {})},
                                       "vision_stats": client.vision_stats, "rtt_ms": pct(client.rtts),

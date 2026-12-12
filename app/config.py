@@ -123,6 +123,9 @@ class Settings:
     vision_change_threshold: float = field(default_factory=lambda: _float("VISION_CHANGE_THRESHOLD", 0.015))
     vision_keyframe_refresh_s: float = field(default_factory=lambda: _float("VISION_KEYFRAME_REFRESH_S", 4.0))
     vision_window_s: float = field(default_factory=lambda: _float("VISION_WINDOW_S", 8.0))
+    # After asking the browser for a fresh frame at the pause, wait up to this long for it before
+    # choosing images (0 = don't wait). Long enough for a nearby client, short for a far one.
+    vision_fresh_wait_ms: int = field(default_factory=lambda: _int("VISION_FRESH_WAIT_MS", 120))
     vision_fps_min: float = field(default_factory=lambda: _float("VISION_FPS_MIN", 1.0))
     vision_fps_max: float = field(default_factory=lambda: _float("VISION_FPS_MAX", 5.0))
     vision_capture_side: int = field(default_factory=lambda: _int("VISION_CAPTURE_SIDE", 640))

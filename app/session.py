@@ -121,6 +121,7 @@ class Session:
         self.utt_start_t: float | None = None
         self.pause: SpeechPaused | None = None
         self.pause_gen = 0
+        self.capture_requested_t = 0.0
         self.committed = False
         self.final_text: str | None = None
         self.final_t: float | None = None
@@ -203,7 +204,7 @@ class Session:
             self.history.clear()
         elif kind == "config" and self.cfg.allow_debug_hints:
             for key in ("vision_strategy", "vision_max_images", "speculative", "speculate_on_interim", "pipeline",
-                        "eou_silence_ms", "vision_enabled", "turn_detection", "llm_provider",
+                        "eou_silence_ms", "vision_enabled", "turn_detection", "llm_provider", "vision_fresh_wait_ms",
                         "barge_pause_threshold", "barge_confirm_frames", "vad_start_frames"):
                 if key in msg:
                     setattr(self.cfg, key, _coerce(getattr(self.cfg, key), msg[key]))
@@ -369,6 +370,7 @@ class Session:
         # Ask the client for a frame right now, so the answer sees the view as it is when the
         # user stops talking, even if the camera rate is low (1 fps when the scene is still).
         if self.cfg.vision_enabled:
+            self.capture_requested_t = now()
             self.out.send_json_urgent({"type": "capture_now"})
         self.final_text = None
         self.final_t = None
@@ -567,6 +569,9 @@ class Session:
             if now() < self.llm_cooldown_until:
                 await run.gate.wait()  # don't spend quota; just explain once the turn is confirmed
                 raise RuntimeError(f"429 rate limit: try again in {self.llm_cooldown_until - now():.1f}s")
+            if self.cfg.vision_enabled and self.cfg.vision_fresh_wait_ms > 0 and self.capture_requested_t:
+                fresh = await self.vision.wait_newer(self.capture_requested_t, self.cfg.vision_fresh_wait_ms / 1000)
+                run.info["fresh_frame"] = fresh
             images = await self.vision.select(run.utt_start_t)
             run.t["vision_done"] = now()
             run.info["images"] = len(images)
@@ -762,6 +767,7 @@ class Session:
             "from_interim": run.info.get("from_interim", False),
             "interim_restarts": run.info.get("interim_restarts", 0),
             "images": run.info.get("images"),
+            "fresh_frame": run.info.get("fresh_frame"),
             "audio_s": run.info.get("audio_s"),
             # all relative to the arrival of the user's last voiced audio frame
             "asr_final_ms": ms(t.get("final"), run.speech_end_t),

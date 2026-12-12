@@ -154,6 +154,7 @@ class FrameBuffer:
         self._pending_since = 0.0
         self._encode_tasks: set[asyncio.Task] = set()
         self.last_panels = 0  # >1 when the last selection was tiled into one image
+        self._new_frame = asyncio.Event()
 
     # ------------------------------------------------------------------ ingest
     async def ingest(self, seq: int, t: float, jpeg: bytes) -> bool:
@@ -168,6 +169,7 @@ class FrameBuffer:
         if self.latest is not None:
             self._motion = 0.7 * self._motion + 0.3 * frame_distance(thumb, self.latest.thumb)
         self.latest = f
+        self._new_frame.set()
         self.raw.append(f)
         self._trim(t)
 
@@ -238,6 +240,22 @@ class FrameBuffer:
         return fps
 
     # -------------------------------------------------------------- selection
+    async def wait_newer(self, t: float, timeout_s: float) -> bool:
+        """Wait (briefly) for a frame received at or after ``t``: the one asked for with
+        capture_now when the user paused. Returns False if none arrived in time."""
+        loop = asyncio.get_running_loop()
+        end = loop.time() + timeout_s
+        while self.latest is None or self.latest.t < t:
+            remaining = end - loop.time()
+            if remaining <= 0:
+                return False
+            self._new_frame.clear()
+            try:
+                await asyncio.wait_for(self._new_frame.wait(), remaining)
+            except asyncio.TimeoutError:
+                return False
+        return True
+
     async def select(self, window_start: float) -> list[str]:
         """Pick images for a turn whose user speech began at ``window_start``."""
         if not self.cfg.vision_enabled or self.latest is None:
