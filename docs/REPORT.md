@@ -1,0 +1,250 @@
+# Real-time multimodal voice agent: technical report
+
+Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming). Report date: 11 December 2026.
+
+## 1. Summary
+
+The agent streams webcam video and microphone audio over WebSockets, answers questions about what the camera sees in spoken replies, and stops within 66 ms of detected speech when interrupted. In a benchmark against real cloud services (MacBook Air in Kolkata, free-tier API accounts) it answered all 13 graded visual and memory questions correctly. Its median time to first audio byte (TTFAB) was 991 ms, about twice the 500 ms target. The three external AI services account for 984 of the 986 ms mean; the pipeline's own work adds about 2 ms.
+
+| Requirement | Target | Measured | Met |
+| --- | --- | --- | --- |
+| Time to first audio byte (TTFAB) | < 500 ms | median 991 ms, p95 1,190 ms (n = 14) | No |
+| Barge-in, from the first sound of the interruption | < 150 ms | 258 ms (n = 3) | No |
+| Barge-in, from the frame where speech was detected | < 150 ms | 66 ms (benchmark, n = 3); 63 to 73 ms (live browser) | Yes |
+| Server cancel of generation + synthesis | as fast as possible | 0.3 ms (n = 1) | Yes |
+| Visual-verbal accuracy | correct answers | 13 / 13 on synthetic test scenes (small sample) | Yes |
+| Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
+| Images sent to the model | fewer tokens | 1 image per turn, 90% fewer than sending every frame | Yes |
+| VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
+
+Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, Groq `qwen/qwen3.8-27b` vision-language model (reasoning off), Cartesia Sonic streaming TTS. Python asyncio + FastAPI server; browser client with AudioWorklets.
+
+## 2. System architecture
+
+Each stage runs as its own asyncio task and communicates through an event bus, so ingestion, inference and rendering never wait on each other.
+
+```
+ Browser                                    Server (one Session per WebSocket)
+ mic  -> 16 kHz PCM, 32 ms frames -------+
+ cam  -> JPEG at server-set fps ---------+-> transport -> event bus -+-> audio loop: Silero VAD + Deepgram ASR
+                                         |                           +-> vision loop: change detection, keyframes, fps
+                                         |                           +-> turn manager: end of turn, speculation, barge-in
+ speaker <- flushable playback <---------+<- output writer <- response run: pick views -> Qwen VLM -> chunker -> Cartesia TTS
+```
+
+The turn manager is a single coroutine that handles every control event in order, so turn state has no race conditions. Each reply runs as one cancellable task, which is what makes a 0.3 ms server-side cancel possible. One output-writer task owns the socket, so an interrupt can jump ahead of queued audio.
+
+## 3. Implementation by phase
+
+### Phase 1: streaming ingestion and voice activity detection
+
+- **Transport.** One WebSocket per session with compact binary framing: 32 ms PCM frames (16 kHz mono) and JPEG frames, each with a client sequence number. The server reports latencies against those numbers, so the client can measure end-to-end delay on its own clock with no clock sync. Browser connections are accepted only from localhost or listed origins.
+- **VAD.** Silero VAD v6 runs directly on onnxruntime (no PyTorch), at about 0.1 to 0.3 ms per 32 ms window. A hysteresis segmenter confirms speech after 3 voiced frames (rejecting clicks) and marks a pause on the first frame below 0.35.
+- **End of turn.** 220 ms of silence ends the user's turn, with two guards. If voice is returning but not yet confirmed, the check repeats 64 ms later. If the transcript ends mid-thought ("...and the"), the wait is extended by 400 ms.
+
+### Phase 2: dynamic visual buffering and token optimisation
+
+- **Source-side downsampling.** The server tells the browser what frame rate to send: 1 fps for a static scene, up to 5 fps with motion or while the user is talking.
+- **Change detection.** Each JPEG is decoded at 1/8 scale into a 64 x 48 YCbCr thumbnail (0.7 ms per frame measured). Luma is mean-normalised to ignore auto-exposure drift. Chroma is kept, so a red-to-blue swap of equal brightness still registers. A frame becomes a keyframe only if it differs from the last one beyond a threshold; motion-blurred candidates wait up to 300 ms for a sharper frame.
+- **Turn-time selection.** For each question the agent takes the view on screen when the user started speaking plus every change since. Farthest-point selection caps this at 3 views, always including the newest.
+- **Tiling.** The views are placed side by side in a single image labelled "1 earlier", "2 earlier", "3 NOW", and the question tells the model which view is current. The provider bills a flat 2,048 tokens per image, so three views cost the same as one.
+
+### Phase 3: pipelined streaming inference (VLM + TTS)
+
+- **Streaming ASR.** Audio streams to Deepgram continuously; a `Finalize` message at the first silent frame flushes the last words.
+- **Speculative response.** The VLM and TTS run starts as soon as the final transcript arrives, during the end-of-turn wait. Its audio is held behind a gate and released when the pause is confirmed, or discarded if the user keeps talking.
+- **Phrase chunking.** VLM tokens stream into a chunker that cuts the first phrase at the first clause boundary (3 or more words) and later phrases at sentence ends. Each phrase goes to TTS as soon as it is complete.
+- **Warm connections.** One pooled keep-alive HTTP client for the VLM, and a persistent TTS WebSocket using Cartesia contexts. The TTS socket is re-opened while the user is still speaking if it dropped.
+- **Baseline.** `PIPELINE=sequential` waits for the whole reply before synthesis, so the benefit of streaming can be measured with identical services.
+
+### Phase 4: interruption handling (barge-in) and final optimisation
+
+- **Cancel order.** On a confirmed speech onset while the agent is speaking: queued socket audio is dropped, an `interrupt` message is sent (the browser flushes its playback buffer on the next 5 ms render quantum), the TTS context is cancelled, and the VLM stream is closed.
+- **History.** Only the part of the reply the user probably heard is kept, marked as interrupted, so the next answer has the right context.
+- **Graceful degradation.** A provider rate-limit error is answered with a short spoken notice. The session cools down for the time the provider asks, and sends no speculative requests until then.
+
+## 4. Benchmark method
+
+A scripted client (`bench/run_benchmark.py`) plays the role of the browser over the same WebSocket protocol, so every number is measured end to end. It streams a real-time microphone (spoken questions made with Deepgram Aura in a different voice, padded with room tone, sent as 32 ms frames) and a synthetic webcam whose scenes have known answers.
+
+| Scenario | What it tests | Correct answer must contain |
+| --- | --- | --- |
+| number_card | Reading a number on a held card | 7 |
+| shape_color | Colour grounding | red |
+| read_word | Reading a word | banana |
+| scene_change | The view changes while the user is asking | triangle (the newest view) |
+| two_views | Two views shown in sequence | red and blue |
+| memory_set, memory_recall | Remembering across turns | 42 |
+| barge_in | Interrupting a long answer after 1.2 s | (timing only) |
+
+Definitions, all on the client clock unless noted:
+
+- **TTFAB** = arrival of the first reply audio byte minus the send time of the last frame of the spoken question. It does not depend on the VAD, so it is the headline figure.
+- **Barge-in (from detected speech)** = arrival of the `interrupt` message minus the send time of the frame where the VAD detected speech onset.
+- **Barge-in (from first sound)** = the same, measured from the first frame of the interrupting audio file.
+- **Stage timings** are server-side, in ms after the user's last voiced frame.
+
+Run: 3 rounds of 8 scenarios, 20 s gap between questions. Groq's free tier allows 7,000 input tokens per minute; 10 of 24 turns hit that limit and were excluded rather than counted as slow. Client and server ran on the same laptop, so client-server network time is under 1 ms; all three AI services are reached over the internet from Kolkata. Raw results: [`docs/results/live-2026-12-11/summary_main.md`](results/live-2026-12-11/summary_main.md).
+
+## 5. Results
+
+### Response time
+
+All 14 measured turns took 809 to 1,284 ms to the first audio byte, with a median of 991 ms (mean 988, p90 1,136, p95 1,190). The spread is narrow, so the delay is a steady cost of the services used, not occasional stalls. Measured from the VAD's end-of-speech frame instead of the true end of the audio, the median is the same.
+
+| Scenario | Run 1 (ms) | Run 2 (ms) |
+| --- | --- | --- |
+| number_card | 1,054 | 1,050 |
+| shape_color | 903 | 965 |
+| read_word | 1,284 | 1,127 |
+| scene_change | 819 | 831 |
+| two_views | 809 | 850 |
+| memory_set | 1,140 | 1,090 |
+| memory_recall | 1,017 | rate-limited |
+| barge_in (reply before interruption) | 893 | rate-limited |
+
+### Where the time goes
+
+Mean time after the user stops speaking (14 turns):
+
+| Stage | Service | Mean (ms) | Running total (ms) |
+| --- | --- | --- | --- |
+| Final transcript | Deepgram | 343 | 343 |
+| Frame selection | this pipeline | 2 | 345 |
+| VLM first token | Groq | 472 | 817 |
+| First phrase complete | Groq (streaming) | 44 | 861 |
+| TTS first audio | Cartesia | 125 | 986 |
+
+The 220 ms end-of-turn wait does not appear in this budget: the response starts speculatively while the agent is still confirming that the user stopped, so the wait is hidden behind the transcript wait.
+
+### Streaming vs sequential
+
+With identical (mock) services, streaming reached a median TTFAB of 447 ms against 649 ms for the sequential baseline (3 turns each; [`docs/sample-mock-run`](sample-mock-run/)). Overlapping VLM generation with speech synthesis saves about 200 ms per turn, even for one-sentence replies; the saving grows with reply length.
+
+### Barge-in
+
+| Measurement | Median | n |
+| --- | --- | --- |
+| Detected speech onset to `interrupt` received (benchmark) | 66 ms | 3 |
+| Detected speech onset to playback flushed (live browser) | 63 to 73 ms | 2 sessions |
+| Server: detection to generation and synthesis cancelled | 0.3 ms | 1 |
+| First sound of the interrupting audio to `interrupt` received | 258 ms | 3 |
+
+From detected speech, the agent stops well within the 150 ms target. The 258 ms figure includes about 190 ms before the VAD recognises the soft start of "Okay, stop" as speech. Detecting speech sooner would trade against false interruptions from breathing and room noise.
+
+### Voice activity detection accuracy
+
+`bench/vad_eval.py` scores the VAD against a 45 s labelled signal: 9 spoken questions (half over background noise at about 10 dB SNR) and 5 noise-only clips (white noise, rumble, fan hum, keyboard taps, music tones). Offline run with the espeak voice ([details](results/vad-offline/vad_summary.md)):
+
+| Metric | Silero (used) | Energy baseline |
+| --- | --- | --- |
+| Frame precision | 0.975 | 0.752 |
+| Frame recall | 0.903 | 0.927 |
+| Frame F1 | 0.938 | 0.830 |
+| Utterances detected | 9 / 9 | 9 / 9 |
+| False speech starts on noise clips | 1 (fan hum) | 4 |
+| Onset delay p50 / p95 | 92 / 176 ms | 88 / 97 ms |
+| End-of-speech delay p50 / p95 | 58 / 84 ms | 42 / 57 ms |
+
+Silero cuts false triggers by three quarters compared with an energy threshold, which is what keeps barge-in from firing on room noise.
+
+### Vision efficiency
+
+| Measure | Value |
+| --- | --- |
+| Frames received | 1,434 |
+| Keyframes kept | 224 (15.6%) |
+| Frames not kept as keyframes (compute-saving proxy; no FLOPs measured) | 84.4% |
+| Frames within the change threshold of a kept keyframe (retention proxy on 64 x 48 thumbnails; semantic retention is tested by the scene_change and two_views questions) | 99.2% |
+| Images sent to the model | 27, against 270 if every frame in each question's window were sent (90% fewer) |
+| Analysis time per frame | 0.71 ms |
+
+### Accuracy
+
+All 13 graded answers were correct, including the two scenarios where the view changes during the question. Examples: "You're showing me a yellow triangle right now" (`scene_change`) and "The shapes were red and blue" (`two_views`).
+
+## 6. Latency analysis and path to under 500 ms
+
+The three cloud services account for 984 of the 986 ms mean. The offline mock run supports this: with a simulated 180 ms model and 80 ms voice on the same machine, the identical pipeline reached a 447 ms median TTFAB. Reaching the target with real services depends on the services, not the pipeline design. Options, from least to most change:
+
+1. **Run the server near the providers.** Hosting the server in a US region removes the international round trips from every service call; the browser connection then carries the only long-distance hop.
+2. **Faster transcript finalisation.** The transcript is the first wait (343 ms). A speech-to-text service with built-in end-of-turn detection, or an on-device model, would shorten it.
+3. **A faster vision model.** The VLM's first token is the largest segment (472 ms). A smaller vision model, a paid tier with priority, or a self-hosted model with a cached system prompt would cut it.
+4. **A speech-to-speech model.** A single realtime multimodal model (audio and video in, audio out) removes the separate transcript and voice steps, at the cost of less control over each stage.
+
+## 7. Issues found and fixed during testing
+
+Testing against live services found five problems that the offline mock tests could not; each is fixed in the submitted code.
+
+| Issue | Symptom | Fix | Result |
+| --- | --- | --- | --- |
+| Wrong frames chosen for changing scenes | Earlier benchmark: `scene_change` failed 2 of 2, `two_views` 1 of 1 | Select the view at speech start plus every change since; label tiled views "earlier" / "NOW"; tell the model which view is current | Both scenarios correct in every measured run |
+| VLM errors hung the turn | A failed VLM call left the turn waiting forever with no message | TTS stream ends when its text source fails; error reaches the user | Turns always end; errors are visible |
+| Free-tier rate limits | Raw HTTP 429 text shown in the chat | Spoken notice, cooldown for the provider's retry time, no speculative calls while cooling down | Clean recovery; benchmark excludes these turns |
+| Image token cost | Each question cost about 4,200 input tokens | Tile up to 3 views into one image (flat 2,048 tokens) | About half the tokens per question |
+| Retired model | `meta-llama/llama-4-scout-17b-16e-instruct` returned 404 (shut down by Groq in July 2026) | Switched to `qwen/qwen3.8-27b` with `reasoning_effort: none` | Working, no reasoning delay |
+
+One optimisation was tried and turned off: starting the response on the interim transcript (`SPECULATE_ON_INTERIM`). On the free tier, mismatches between interim and final transcripts re-sent the images and used up quota, and the median TTFAB did not improve.
+
+## 8. Reproducing the results
+
+See the README for full instructions. In short:
+
+```bash
+uv venv --python 3.12 && source .venv/bin/activate
+uv pip install -r requirements.txt
+python scripts/check_providers.py
+python -m uvicorn app.main:app --port 8000
+python -m bench.run_benchmark --runs 3 --gap 20
+python -m bench.run_benchmark --runs 2 --gap 20 --compare-pipeline stream,sequential
+python -m bench.vad_eval
+```
+
+`pytest` runs 22 tests, including end-to-end tests that start the server, ask a question and interrupt the reply over WebSocket, and connect over WebRTC. `docker compose up --build` builds a self-contained image.
+
+## 9. Limitations
+
+- **Sample size.** 14 TTFAB measurements and 3 barge-in measurements, limited by Groq's free-tier quota.
+- **WebRTC measurements.** The live benchmark used the WebSocket transport. In WebRTC mode, audio packets carry no frame sequence numbers, so latency is reported from the server's clock only.
+- **End of turn.** A fixed 220 ms silence is fast but can cut off a speaker who pauses mid-sentence.
+- **Visual memory.** Earlier images are not kept in the conversation history, only what the agent said about them, to keep later turns fast.
+- **Echo.** Without headphones, speaker audio can reach the microphone and trigger a false interruption, despite browser echo cancellation.
+- **VAD test voice.** The offline VAD evaluation used a synthetic voice; with a Deepgram key the same script uses Deepgram's voice instead.
+
+## 10. Follow-up experiments (12 December 2026)
+
+After the first benchmark, three changes were added to attack the response-time gap and improve robustness, then measured with the live services. Raw results: [`docs/results/live-2026-12-12/summary_turn_detection.md`](results/live-2026-12-12/summary_turn_detection.md).
+
+| Change | Measured result | Decision |
+| --- | --- | --- |
+| Deepgram Flux model-based turn detection: the response starts on Flux's eager end-of-turn signal and is released on the confirmed end of turn | Median TTFAB 1,091 ms (n = 6, 6/6 correct) against 970 ms for the VAD path in the same session (n = 7, 7/7 correct). Flux confirmed end of turn 370 to 950 ms after speech ended, against 220 ms for the VAD path | Kept as an option (`TURN_DETECTION=flux`); VAD stays the default |
+| Gemini as a second vision model, raced against Groq (first token wins, the other stream is cancelled) | Gemini first token 1.1 s (`gemini-flash-lite-latest`) against 0.7 s for Groq; 1.2 to 13.7 s when Gemini's free tier was busy | Kept as a fallback: Groq wins almost every race, and Gemini answers when Groq is rate-limited, so turns are no longer skipped |
+| First-token timeout (4 s) | A slow model now produces a short spoken apology instead of silence (verified with a deliberately slow mock model) | Kept |
+| WebRTC transport (Opus mic and voice tracks, data channel for frames and control) | Verified in headless Chrome: full turns, agent voice received with a 29 ms jitter buffer, barge-in 62 ms from onset to cancel; automated test with a Python WebRTC peer | Kept as an option; the benchmark uses WebSocket because it measures on the client clock |
+
+The second-day VAD result (median 970 ms) matches the first benchmark (991 ms), which confirms that the measurement is stable. Neither change reduced latency from India on free tiers: both add a network round trip to a US service on the critical path. This supports the analysis in section 6. The remaining levers are hosting the server close to the providers and using faster paid tiers.
+
+Two provider problems were found and handled along the way:
+
+- **Gemini thinking levels.** Gemini 3 models cannot switch thinking off, and `gemini-3.8-flash` refused the "minimal" level. Dropping the setting made it think at its default level (11.3 s to first token). The client now steps to the next low level ("low") instead, and uses "none" for Gemini 2.5 models.
+- **Groq daily limit.** Groq's daily limit returns retry hints such as "try again in 7m12s". The race now parses them and skips a rate-limited provider until the limit lifts.
+
+## 11. V4: barge-in and robustness changes after an external review
+
+An external review raised that the user-facing barge-in figure (258 ms from the first sound of the interruption) misses the 150 ms target, and that generation cancellation waited on a network call. Changes:
+
+| Change | Detail | Verified so far |
+| --- | --- | --- |
+| Two-stage barge-in | Stage 1: the first frame with VAD ≥ 0.25 while the agent speaks sends an urgent `pause` (the client stops output at once, keeping the queued voice). Stage 2: 2 frames ≥ 0.5 confirm, cancel generation and synthesis and flush. No confirmation within 300 ms: `resume` | On test speech, stage 1 fires 24 to 56 ms after speech starts (old rule: 88 to 120 ms) with no fires on room tone. Mock benchmark: voice paused within 1 ms of the first interrupting frame, cancel confirmed at 33 ms, 0 pauses during uninterrupted replies |
+| Non-blocking cancellation | The TTS's local state is cancelled first (so no stale audio reaches the next turn), the VLM task is cancelled in the same step, and the provider's cancel message is sent in the background | Mock: detection to cancel 0.1 ms; generation stopped 0.3 ms |
+| Urgent control messages | `pause` and `interrupt` are placed ahead of any queued audio on the socket | Unit and end-to-end tests |
+| Bounded camera queue | Camera frames use a 4-frame queue that drops the oldest; the audio loop warns when it falls more than 320 ms behind | Unit test |
+| Reproducibility | `requirements.lock` pins exact versions (Docker uses it); `--compare-config` benchmarks any session setting, e.g. interim speculation | Fresh install and 22 tests |
+
+The live barge-in figure must be re-measured with `python -m bench.run_benchmark --runs 3 --gap 20 --scenarios barge_in`; the result replaces the 258 ms figure in section 1.
+
+### Benchmark measurement fix (12 December 2026)
+
+The first live V4 barge-in run (n = 3) measured the voice pausing 194 ms and generation being cancelled 258 ms after the first frame of the interrupting clip. Frame-by-frame analysis of that clip showed that its first 200 ms were near-silence after a click (−50 to −60 dBFS, zero-crossing rate about 0, Silero probability 0.01); the voice begins at 200 ms. The old fixed −45 dBFS trim kept the click and everything after it. Measured from the real voice onset, the pause comes about 0 to 10 ms and the cancellation about 60 ms after the user starts speaking.
+
+The clips are now trimmed to the real voice onset and end: windows within 30 dB of the clip's loudest 10 ms window, for at least 30 ms, with a 10 ms margin. The same fix removes about 40 ms of fade at the end of clips, so earlier TTFAB figures, which were measured from the last frame of the clip, may be up to about 40 ms optimistic. The benchmark also now ignores interruptions that fire before the test speech, which explains one implausible 6 ms reading. All live figures in this report should be re-measured with the corrected clips.

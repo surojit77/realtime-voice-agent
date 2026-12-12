@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "signal_s": 45.0,
+    "speech_segments": 9,
+    "noise_segments": 5,
+    "threshold": 0.5,
+    "start_frames": 3,
+    "eou_silence_ms": 220
+  },
+  "results": {
+    "silero": {
+      "frames": 1405,
+      "frame_precision": 0.975,
+      "frame_recall": 0.903,
+      "frame_f1": 0.938,
+      "utterances": 9,
+      "utterances_detected": 9,
+      "false_starts_on_noise": 1,
+      "false_starts_by_noise": {
+        "white noise -35 dBFS": 0,
+        "rumble -30 dBFS": 0,
+        "fan hum -30 dBFS": 1,
+        "keyboard taps -30 dBFS": 0,
+        "music tones -30 dBFS": 0
+      },
+      "false_starts_in_silence": 0,
+      "onset_delay_ms_p50": 92.0,
+      "onset_delay_ms_p95": 176.4,
+      "end_delay_ms_p50": 58.0,
+      "end_delay_ms_p95": 84.0
+    },
+    "energy": {
+      "frames": 1405,
+      "frame_precision": 0.752,
+      "frame_recall": 0.927,
+      "frame_f1": 0.83,
+      "utterances": 9,
+      "utterances_detected": 9,
+      "false_starts_on_noise": 4,
+      "false_starts_by_noise": {
+        "white noise -35 dBFS": 1,
+        "rumble -30 dBFS": 1,
+        "fan hum -30 dBFS": 1,
+        "keyboard taps -30 dBFS": 0,
+        "music tones -30 dBFS": 1
+      },
+      "false_starts_in_silence": 0,
+      "onset_delay_ms_p50": 88.0,
+      "onset_delay_ms_p95": 97.2,
+      "end_delay_ms_p50": 42.0,
+      "end_delay_ms_p95": 57.2
+    }
+  }
+}

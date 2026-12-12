@@ -1,0 +1,14 @@
+{
+  "name": "Real-time voice agent",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "hostRequirements": { "cpus": 2 },
+  "postCreateCommand": "pip install -r requirements.lock && python scripts/fetch_vad_model.py",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "voice agent", "onAutoForward": "notify" } },
+  "secrets": {
+    "GROQ_API_KEY": { "description": "Groq API key (free tier) for the vision model" },
+    "GEMINI_API_KEY": { "description": "Optional Google Gemini key (backup model)" },
+    "DEEPGRAM_API_KEY": { "description": "Deepgram key for speech-to-text" },
+    "CARTESIA_API_KEY": { "description": "Cartesia key for the voice" }
+  }
+}

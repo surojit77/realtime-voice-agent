@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Real-time multimodal voice agent</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot" id="state-dot"></span>
+      <h1>Real-time multimodal voice agent</h1>
+    </div>
+    <span id="state" class="pill">offline</span>
+    <span id="providers" class="providers"></span>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="video-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <div id="fps" class="badge">camera off</div>
+        <div class="meter" title="Microphone level"><div id="level"></div></div>
+      </div>
+
+      <div class="controls">
+        <button id="start">Start conversation</button>
+        <button id="stop" class="secondary" disabled>Stop</button>
+        <button id="reset" class="secondary" disabled title="Forget the conversation so far">Reset memory</button>
+      </div>
+      <div class="options">
+        <label>Transport
+          <select id="transport">
+            <option value="ws">WebSocket</option>
+            <option value="rtc">WebRTC</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="vision" checked /> Camera to model</label>
+      </div>
+      <p class="hint">Use headphones. Ask a question, then pause: the agent answers. Talk over it to interrupt.</p>
+
+      <h2>Latency</h2>
+      <div class="hud">
+        <div><span class="label" id="ttfab-label">Time to first audio (last)</span><span id="ttfab" class="big">–</span></div>
+        <div><span class="label">TTFAB median / p95</span><span id="ttfab-p" class="big">–</span></div>
+        <div><span class="label" id="barge-label">Barge-in stop</span><span id="barge" class="big">–</span></div>
+        <div><span class="label">Network round trip</span><span id="rtt" class="big">–</span></div>
+      </div>
+      <svg id="spark" class="spark" viewBox="0 0 320 64" preserveAspectRatio="none" aria-label="TTFAB history"></svg>
+      <p class="small" id="spark-caption">TTFAB per turn appears here; dashed line = 500 ms target.</p>
+
+      <h2>Last turn</h2>
+      <table id="stages"><tbody><tr><td class="muted">No turn yet</td><td></td></tr></tbody></table>
+      <p id="vstats" class="small"></p>
+      <button id="export" class="link" disabled>Download this session's metrics (JSON)</button>
+    </section>
+
+    <section class="right">
+      <h2>Conversation</h2>
+      <div id="live" class="live"></div>
+      <div id="log" class="log">
+        <p class="empty">Click <b>Start conversation</b> and allow camera and microphone.</p>
+      </div>
+    </section>
+  </main>
+  <audio id="rtc-audio" autoplay></audio>
+  <script src="/static/app.js"></script>
+</body>
+</html>

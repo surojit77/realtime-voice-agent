@@ -1,0 +1,261 @@
+import asyncio
+import io
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from app.audio.vad import EnergyVAD, SileroVAD, SpeechSegmenter
+from app.chunker import phrase_chunks
+from app.config import ROOT, Settings
+from app.output import OutputChannel
+from app.session import looks_incomplete
+from app.vision.frame_buffer import FrameBuffer
+from bench.scenes import Scene
+
+
+async def _aiter(items):
+    for x in items:
+        yield x
+
+
+def collect(tokens):
+    async def run():
+        return [p async for p in phrase_chunks(_aiter(tokens))]
+    return asyncio.run(run())
+
+
+def test_chunker_cuts_first_clause_early_then_sentences():
+    toks = "Sure, the card shows the number seven. It is blue with white text. Anything else?".split(" ")
+    phrases = collect([t + " " for t in toks])
+    assert phrases[0].strip() == "Sure, the card shows the number seven." or len(phrases[0].split()) <= 7
+    assert "".join(phrases).split() == " ".join(toks).split()
+
+
+def test_chunker_strips_markdown():
+    assert "*" not in "".join(collect(["**Red** ", "circle."]))
+
+
+def test_segmenter_start_pause_resume():
+    seg = SpeechSegmenter(0.5, 0.35, 3)
+    probs = [0.1, 0.9, 0.9, 0.9, 0.9, 0.1, 0.1, 0.9, 0.9, 0.9]
+    outs = [seg.update(p, i, i * 0.032) for i, p in enumerate(probs)]
+    assert outs[3].started and outs[3].onset_seq == 1
+    assert outs[5].paused and outs[5].last_voiced_seq == 4
+    assert outs[9].resumed
+
+
+def test_segmenter_ignores_short_click():
+    seg = SpeechSegmenter(0.5, 0.35, 3)
+    outs = [seg.update(p, i, 0) for i, p in enumerate([0.9, 0.9, 0.1, 0.1])]
+    assert not any(o.started for o in outs)
+
+
+def test_energy_vad_levels():
+    v = EnergyVAD(-38)
+    quiet = (np.random.normal(0, 30, 512)).astype("<i2").tobytes()
+    loud = (np.sin(np.arange(512) / 5) * 8000).astype("<i2").tobytes()
+    assert v(quiet) < 0.2 < 0.8 < v(loud)
+
+
+@pytest.mark.skipif(not (ROOT / "models" / "silero_vad.onnx").exists(), reason="model not downloaded")
+def test_silero_runs_on_silence():
+    v = SileroVAD(str(ROOT / "models" / "silero_vad.onnx"))
+    assert v(b"\0" * 1024) < 0.2
+
+
+def test_incomplete_heuristic():
+    assert looks_incomplete("I want to show you the")
+    assert not looks_incomplete("What color is the circle?")
+
+
+def _jpeg(scene):
+    return scene.jpeg()
+
+
+def test_frame_buffer_filters_static_and_keeps_changes():
+    async def run():
+        cfg = Settings()
+        fb = FrameBuffer(cfg)
+        red = Scene(shape="circle", color="red")
+        blue = Scene(shape="square", color="blue")
+        t = 0.0
+        for _ in range(10):
+            await fb.ingest(0, t, red.jpeg()); t += 0.25
+        k_static = fb.stats.keyframes
+        for _ in range(4):
+            await fb.ingest(0, t, blue.jpeg()); t += 0.25
+        await asyncio.sleep(0.2)
+        fb.cfg.vision_tile = False
+        imgs = await fb.select(window_start=0.5)
+        fb.cfg.vision_tile = True
+        tiled = await fb.select(window_start=0.5)
+        assert len(tiled) == 1, "tiling must merge the views into one image"
+        return k_static, fb.stats.keyframes, imgs, fb.stats.as_dict()
+
+    k_static, k_total, imgs, stats = asyncio.run(run())
+    assert k_static == 1, "noisy but static frames must not create keyframes"
+    assert k_total == 2, "a real scene change must create exactly one more keyframe"
+    assert len(imgs) == 2 and all(i.startswith("data:image/jpeg;base64,") for i in imgs)
+    assert stats["compute_saving"] > 0.8
+
+
+def test_output_clear_audio_keeps_events():
+    sent = []
+    async def run():
+        async def sb(b): sent.append(("b", b))
+        async def st(t): sent.append(("t", t))
+        out = OutputChannel(sb, st)
+        out.send_audio(1, 0, b"x" * 10)
+        out.send_json({"type": "a"})
+        out.send_audio(1, 1, b"x" * 10)
+        dropped = out.clear_audio()
+        out.start()
+        await asyncio.sleep(0.05)
+        await out.close()
+        return dropped
+    assert asyncio.run(run()) == 2
+    assert [k for k, _ in sent] == ["t"]
+
+
+def test_rate_limit_parsing():
+    from app.session import rate_limit_wait
+    assert abs(rate_limit_wait(Exception("Error code: 429 - ... Please try again in 9.5s. Need")) - 9.5) < 1e-6
+    assert rate_limit_wait(Exception("Error code: 400 - bad request")) is None
+
+
+def test_origin_check():
+    from app.main import origin_allowed
+    assert origin_allowed(None)
+    assert origin_allowed("http://localhost:8000")
+    assert origin_allowed("http://127.0.0.1:8000")
+    assert not origin_allowed("https://evil.example.com")
+
+
+def test_vad_eval_signal_is_labelled():
+    from bench.vad_eval import noise_clips
+    clips = noise_clips(0.5)
+    assert len(clips) == 5 and all(len(c) == 8000 for c in clips.values())
+
+
+class _FakeLLM:
+    def __init__(self, name, delay, tokens=("hi ", "there"), fail=None):
+        self.name, self.delay, self.tokens, self.fail = name, delay, tokens, fail
+        self.last_usage = None
+        self.closed = False
+
+    async def warmup(self):
+        pass
+
+    async def stream(self, messages):
+        try:
+            await asyncio.sleep(self.delay)
+            if self.fail:
+                raise RuntimeError(self.fail)
+            for t in self.tokens:
+                yield t
+        finally:
+            self.closed = True
+
+
+def _race(llms):
+    from app.providers.llm import RaceLLM
+
+    async def run():
+        r = RaceLLM(llms)
+        out = "".join([t async for t in r.stream([{"role": "user", "content": "x"}])])
+        return r, out
+    return asyncio.run(run())
+
+
+def test_race_fastest_wins_and_loser_is_closed():
+    fast, slow = _FakeLLM("fast", 0.01, ("a ", "b")), _FakeLLM("slow", 0.2, ("c ", "d"))
+    r, out = _race([slow, fast])
+    assert out == "a b" and r.last_winner == "fast" and slow.closed
+
+
+def test_race_survives_one_failure():
+    r, out = _race([_FakeLLM("groq", 0.001, fail="429 rate limit"), _FakeLLM("gemini", 0.05)])
+    assert out == "hi there" and r.last_winner == "gemini"
+
+
+def test_race_raises_when_all_fail():
+    with pytest.raises(RuntimeError, match="429"):
+        _race([_FakeLLM("a", 0.001, fail="429 rate limit"), _FakeLLM("b", 0.002, fail="500")])
+
+
+def test_rate_limit_hint_parsing():
+    from app.providers.llm import rate_limit_wait
+
+    def e(msg):
+        return Exception("Error code: 429 - " + msg)
+    assert abs(rate_limit_wait(e("Please try again in 9.5s. Need")) - 9.5) < 1e-6
+    assert abs(rate_limit_wait(e("Please try again in 450ms.")) - 0.45) < 1e-6
+    assert abs(rate_limit_wait(e("on tokens per day (TPD). Please try again in 7m12.5s.")) - 432.5) < 1e-6
+    assert abs(rate_limit_wait(e("Please try again in 1h2m3s.")) - 3723) < 1e-6
+
+
+def test_race_skips_rate_limited_provider():
+    from app.providers.llm import RaceLLM
+
+    groq = _FakeLLM("groq", 0.001, fail="429 Rate limit ... Please try again in 7m12s.")
+    gem = _FakeLLM("gemini", 0.02)
+
+    async def run():
+        r = RaceLLM([groq, gem])
+        calls = []
+        for _ in range(2):
+            calls.append("".join([t async for t in r.stream([{"role": "user", "content": "x"}])]))
+        return r, calls
+    r, calls = asyncio.run(run())
+    assert calls == ["hi there", "hi there"] and r._blocked_until["groq"] > 0
+
+
+def test_config_coercion():
+    from app.session import _coerce
+    assert _coerce(True, "false") is False and _coerce(False, "true") is True
+    assert _coerce(220, "300") == 300 and _coerce(0.5, "0.25") == 0.25
+
+
+def test_bounded_queue_drops_oldest():
+    from app.events import EventBus, VideoFrame
+
+    async def run():
+        bus = EventBus()
+        q = bus.subscribe(VideoFrame, maxsize=2)
+        for i in range(5):
+            bus.publish(VideoFrame(i, b""))
+        return [q.get_nowait().seq for _ in range(q.qsize())], bus.dropped
+    seqs, dropped = asyncio.run(run())
+    assert seqs == [3, 4] and dropped == 3
+
+
+def test_local_model_endpoint_is_chosen_automatically():
+    from app.providers.llm import OpenAICompatLLM, make_llm
+    cfg = Settings(local_llm_url="http://127.0.0.1:8001/v1", llm_api_key="", gemini_api_key="")
+    assert cfg.resolved_llm() == "local"
+    assert cfg.llm_label() == f"local:{cfg.local_llm_model}"
+    llm = make_llm(cfg)
+    assert isinstance(llm, OpenAICompatLLM) and llm.ep.name == "local" and not llm._reasoning
+
+
+def test_refers_to_past():
+    from app.session import refers_to_past
+    assert refers_to_past("What number did I show you a moment ago?")
+    assert refers_to_past("What colour was the first thing I held up earlier?")
+    assert not refers_to_past("What colour is the shape I'm holding?")
+    assert not refers_to_past("Now what shape am I showing you right now?")
+    assert not refers_to_past("Please remember the number on this card.")
+
+
+def test_origin_check_allows_same_origin_behind_proxy(monkeypatch):
+    from app.main import origin_allowed
+    assert origin_allowed(None)
+    assert origin_allowed("http://localhost:8000")
+    assert not origin_allowed("https://evil.example")
+    fwd = {"host": "localhost:8000", "x-forwarded-host": "abc-8000.app.github.dev"}
+    assert origin_allowed("https://abc-8000.app.github.dev", fwd)
+    assert not origin_allowed("https://evil.example", fwd)
+    monkeypatch.setenv("CODESPACE_NAME", "xyz")
+    monkeypatch.setenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    assert origin_allowed("https://xyz-8000.app.github.dev")
