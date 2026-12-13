@@ -201,10 +201,12 @@ class Settings:
     def resolved_tts(self) -> str:
         if self.tts_provider != "auto":
             return self.tts_provider
-        if self.cartesia_api_key:
-            return "cartesia"
+        # Deepgram Aura first: same median as Cartesia in the 13 December runs, a tighter tail, and the
+        # same key as speech-to-text (Cartesia's free credits ran out during benchmarking).
         if self.deepgram_api_key:
             return "deepgram"
+        if self.cartesia_api_key:
+            return "cartesia"
         return "mock"
 
     def summary(self) -> dict:

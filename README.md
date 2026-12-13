@@ -80,8 +80,8 @@ Open **http://localhost:8000**, click **Start conversation** and allow camera an
 |---|---|---|
 | Groq | Vision-language model `qwen/qwen3.8-27b`, reasoning off | console.groq.com |
 | Google Gemini (optional) | Backup vision model `gemini-flash-lite-latest` for the provider race | aistudio.google.com |
-| Deepgram | Streaming speech recognition (Nova-3); also Aura voice if no Cartesia key | console.deepgram.com |
-| Cartesia (recommended) | Low-latency streaming voice (Sonic) | play.cartesia.ai |
+| Deepgram | Streaming speech recognition (Nova-3) and the default voice (Aura) | console.deepgram.com |
+| Cartesia (optional) | Alternative streaming voice (Sonic); set `TTS_PROVIDER=cartesia` | play.cartesia.ai |
 
 To find the fastest Gemini model from your network, run `python scripts/check_providers.py --list-gemini` (lists the models your key can use), then `python scripts/check_providers.py --gemini-models <a>,<b> --rounds 3`, and set `GEMINI_MODEL` to the fastest correct one.
 
@@ -242,4 +242,4 @@ docs/                     report, demo script, measured results
 - **Deployment.** No user authentication of its own. Run it on localhost, or behind a private tunnel or Codespaces port forwarding (private to your GitHub account); do not expose it publicly.
 - **Test scenes.** Accuracy is measured on synthetic scenes with large shapes and text, a small sample. Real webcam scenes may need larger pictures.
 
-**Privacy:** in live mode, microphone audio goes to Deepgram, selected frames and text to Groq, and reply text to Cartesia. Nothing is stored except per-turn timing metrics and transcripts in `logs/turns.jsonl`.
+**Privacy:** in live mode, microphone audio goes to Deepgram, selected frames and text to Groq, and reply text to Deepgram (or Cartesia, if selected). Nothing is stored except per-turn timing metrics and transcripts in `logs/turns.jsonl`.

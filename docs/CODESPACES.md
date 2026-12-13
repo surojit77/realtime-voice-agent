@@ -38,7 +38,7 @@ Open https://github.com/settings/codespaces and do both of these:
 
 - **Region:** choose **Set manually**, then **US East**.
 - **Codespaces secrets:** click **New secret** and add `GROQ_API_KEY`, `DEEPGRAM_API_KEY`,
-  `CARTESIA_API_KEY` and, if you use it, `GEMINI_API_KEY`. Under *Repository access*, pick
+  and, if you use them, `GEMINI_API_KEY` and `CARTESIA_API_KEY`. Under *Repository access*, pick
   `realtime-voice-agent` for each one.
 
 Before submitting, replace any key that has appeared in a screenshot or a chat with a new one.

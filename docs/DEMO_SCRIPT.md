@@ -19,7 +19,7 @@
 | Time | Show | Say or do |
 | --- | --- | --- |
 | 0:00–0:20 | Browser, README open in a second tab | "This is a real-time multimodal voice agent. It streams my webcam and microphone, and it answers out loud about what it sees." |
-| 0:20–0:40 | Codespace terminal | Show the providers line: `deepgram`, `groq:qwen/qwen3.8-27b`, `cartesia`, `silero`. "The server runs in US East, next to the speech, vision and voice services." |
+| 0:20–0:40 | Codespace terminal | Show the providers line: `deepgram`, `groq:qwen/qwen3.8-27b`, `deepgram` (voice), `silero`. "The server runs in US East, next to the speech, vision and voice services." |
 | 0:40–1:05 | Browser | Click **Start conversation**. Hold up the book. Ask: "What is the title of this book?" Point at the time-to-first-audio number and the stage table. |
 | 1:05–1:35 | Swap objects while asking | Show the cup, then switch to the phone while saying "...and now what am I holding?". The answer should name the phone. "It asks the browser for a fresh frame the moment I stop talking, so it answers about the newest view." |
 | 1:35–1:55 | Memory | Put the objects down. Ask: "What was the first thing I showed you?" "What it said about earlier views stays in the conversation, so it can answer about things no longer on camera." |
