@@ -6,20 +6,20 @@ Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech
 
 The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, it pauses its voice within about 2 ms of the first frame of their speech and cancels generation within about 34 ms.
 
-The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly (100% in all five runs that day). The best configuration reached a median time to first audio byte (TTFAB) of 749 ms (p95 991 ms, fastest 602 ms). That is still about 250 ms above the 500 ms target. The largest stage is the vision model's first token, about 450 ms with Groq; section 12 measures how hosting, picture size and a self-hosted model change it.
+The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly in every run that day. The default configuration (Groq, 320 px views, Deepgram voice) reached a median time to first audio byte (TTFAB) of 755 ms (p90 866 ms, p95 919 ms, fastest 697 ms) in a complete run with every question answered. That is still about 255 ms above the 500 ms target. The largest stage is the vision model's first token, about 458 ms with Groq; section 12 measures how hosting, picture size, the voice service and a self-hosted model change it.
 
 | Requirement | Target | Measured | Met |
 | --- | --- | --- | --- |
-| TTFAB | < 500 ms | median 749 ms, p95 991 ms (n = 12; US East, Groq, 320 px / 2 views). From India on 11 December: 991 ms | No |
-| Barge-in: voice paused | < 150 ms | 0.7–2.5 ms after the first frame of the interrupting speech (n = 8); about 35 ms after its first sound, counting the 32 ms frame | Yes |
-| Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 8); about 65 ms after the first sound | Yes |
+| TTFAB | < 500 ms | median 755 ms, p95 919 ms (n = 16, complete run; US East, Groq, 320 px / 2 views, Deepgram voice). From India on 11 December: 991 ms | No |
+| Barge-in: voice paused | < 150 ms | 0.7–3.8 ms after the first frame of the interrupting speech (n = 10); about 35 ms after its first sound, counting the 32 ms frame | Yes |
+| Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 9; one impossible reading excluded); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
-| Visual-verbal accuracy | correct answers | 100% in every 13 December run (52 graded answers over five runs) on synthetic test scenes | Yes |
+| Visual-verbal accuracy | correct answers | 100% of graded answers in every 13 December run (14/14 in the complete default-configuration run) on synthetic test scenes | Yes |
 | Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
 
-Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, Groq `qwen/qwen3.8-27b` vision-language model (reasoning off; Gemini as a fallback in a provider race; optional self-hosted Qwen3-VL via vLLM), Cartesia Sonic streaming TTS. Python asyncio + FastAPI server; browser client with AudioWorklets.
+Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, Groq `qwen/qwen3.8-27b` vision-language model (reasoning off; Gemini as a fallback in a provider race; optional self-hosted Qwen3-VL via vLLM), Deepgram Aura streaming TTS (Cartesia Sonic optional; it was the voice in sections 4–11). Python asyncio + FastAPI server; browser client with AudioWorklets.
 
 Sections 4–9 describe the first live benchmark (11 December, laptop in Kolkata). Sections 10–12 cover what changed since.
 
@@ -266,6 +266,7 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | Self-hosted model option | `LOCAL_LLM_URL` points the agent at any OpenAI-compatible server, for example vLLM. `deploy/kaggle/rtva_vision_server.ipynb` runs Qwen3-VL-4B on Kaggle's free T4 GPU behind a temporary HTTPS tunnel with an API key |
 | Provider race | The winner's first token is no longer held back while the losing streams close; they close in the background (regression test: a loser with a 0.5 s teardown no longer delays the first token). This affects only the race mode (`LLM_PROVIDER=auto` with two keys), not the Groq-only runs below |
 | Question-aware views (option, off) | `VISION_VIEWS_BY_QUESTION=true` sends only the current view unless the question is about a change or several things ("which two", "what changed"). Measured with Groq at 320 px (2 runs each, 12/12 correct both ways): median 853 ms against 801 ms for up to 2 views, within Groq's run-to-run spread (single turns 634 to 1,633 ms). At 320 px the images are already small enough that halving them does not speed up Groq, so it stays off ([raw results](results/codespaces-groq-views-by-question/)) |
+| Default voice: Deepgram Aura | Measured against Cartesia in the same setup (below). Same median, shorter tail, no separate credits |
 | Benchmark retries rate-limited questions | In every run, the fourth question (`scene_change`) hit Groq's per-minute token limit and was skipped. The benchmark now waits 30 s and asks a rate-limited question once more (`--retry-rate-limited`, 0 turns it off), so every scenario gets a result |
 | Measurement guard | Cancel readings faster than one 32 ms audio frame after the interrupting speech began (seen twice, 3.5 and 4.3 ms) cannot come from that speech. They are kept in the raw results, marked as suspect, and left out of the statistics |
 
@@ -275,7 +276,8 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | --- | --- | --- | --- | --- |
 | Laptop in Kolkata, Groq, 768 px / 3 views (11 Dec, section 5) | 991 ms | 1,190 ms | 14 | 13/13 |
 | Codespace US East, Groq, 768 px / 3 views | 872 ms | 1,059 ms | 15 | 13/13 |
-| **Codespace US East, Groq, 320 px / 2 views** | **749 ms** | **991 ms** | **12** | **11/11** |
+| Codespace US East, Groq, 320 px / 2 views, Cartesia voice | 749 ms | 991 ms | 12 | 11/11 |
+| **same, Deepgram Aura voice (default)** | **755 ms** | **919 ms** | **16** | **14/14** |
 | Codespace + Qwen3-VL-4B on Kaggle T4, 768 px / 3 views | 1,377 ms | 1,747 ms | 16 | 14/14 |
 | same, 448 px / 3 views | 1,049 ms | 1,244 ms | 8 | 7/7 |
 | same, 320 px / 2 views | 867 ms | 1,159 ms | 8 | 7/7 |
@@ -284,12 +286,12 @@ Rate-limited turns are excluded rather than counted as slow (1 of 16 and 4 of 16
 
 ### Where the time goes (US East, Groq)
 
-| Stage | 768 px / 3 views (median) | 320 px / 2 views (median) |
-| --- | --- | --- |
-| Speech-to-text finishing (Deepgram) | 113 ms | 113 ms |
-| Vision model first token (Groq) | 530 ms (400–840) | 450 ms (304–722) |
-| First phrase complete | about 40 ms | about 40 ms |
-| Voice first audio (Cartesia) | 145 ms | 145 ms |
+| Stage | 768 px / 3 views, Cartesia | 320 px / 2 views, Cartesia | 320 px / 2 views, Deepgram Aura (default) |
+| --- | --- | --- | --- |
+| Speech-to-text finishing (Deepgram) | 113 ms | 113 ms | 114 ms |
+| Vision model first token (Groq) | 530 ms (400–840) | 450 ms (304–722) | 458 ms (360–736) |
+| First phrase complete | about 40 ms | about 40 ms | about 40 ms |
+| Voice first audio | 145 ms | 145 ms | 128 ms (121–136) |
 
 From Kolkata, speech-to-text finishing took 343 ms; in US East it takes about 113 ms. Cartesia's first audio stayed at 120–160 ms in both places, so that is the service's own synthesis time. With Groq, the vision model's first token is now about 60% of the total.
 
@@ -297,18 +299,18 @@ From Kolkata, speech-to-text finishing took 343 ms; in US East it takes about 11
 
 The Kaggle notebook's quick test and `check_providers` reported a first token in 95 ms on the GPU, and 136 ms from the codespace through the tunnel. Those tests send the same picture every time, and vLLM caches processed images (its log showed a 75% multimodal cache hit rate). In the benchmark every turn brings new camera views, so the T4 must encode each image and process about 500–950 prompt tokens. That took several hundred milliseconds, and the more pixels, the longer. Shrinking views from 768 to 320 px cut the median from 1,377 to 867 ms with no loss of accuracy.
 
-The free T4 thus matched Groq (867 against 872 ms at comparable settings) without any rate limits. It could not beat Groq's 749 ms at 320 px. Two operational lessons from the notebook:
+The free T4 thus matched Groq (867 against 872 ms at comparable settings) without any rate limits. It could not beat Groq at 320 px (749–755 ms). Two operational lessons from the notebook:
 - Cloudflare's free tunnels sometimes refuse new tunnels (HTTP 429) or answer 502 for the first seconds. The notebook retries and falls back to localhost.run.
 - An interrupt in the notebook kills child processes, so the model server now runs in its own session.
 
 ### Decision and remaining gap
 
-The defaults are now Groq with 320 px views and at most 2 views per question. The self-hosted model stays an option for demos and load without rate limits.
+The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The self-hosted model stays an option for demos and load without rate limits.
 
 Speech-to-text, the first phrase and the voice add up to about 300 ms, so under 500 ms needs a vision model that returns its first token for a new image question in under about 200 ms. Options, in order of expected gain:
 1. A faster GPU for the self-hosted model (A10G, L4 or better). The model's own compute, not the network, is the bottleneck on the T4.
 2. A paid low-latency tier of a hosted vision model.
-3. A voice service with a faster first audio (Cartesia takes about 145 ms).
+3. A voice service with a faster first audio (Deepgram Aura takes about 128 ms, Cartesia about 145 ms).
 
 None of these was tested here, because they need paid resources.
 

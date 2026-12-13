@@ -12,17 +12,17 @@ benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all fou
 
 | Requirement | Target | Measured (best configuration) | Met |
 |---|---|---|---|
-| Time to first audio byte (TTFAB) | < 500 ms | median **749 ms**, p95 991 ms, fastest 602 ms (n = 12) | No |
-| Barge-in: voice paused | < 150 ms | **0.7–2.5 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 8) | Yes |
-| Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 8) | Yes |
-| Visual-verbal accuracy | correct answers | **100%** in every run on 13 December (11/11 graded answers in the best configuration; 52/52 over five runs) on synthetic test scenes | Yes |
+| Time to first audio byte (TTFAB) | < 500 ms | median **755 ms**, p90 866 ms, p95 919 ms, fastest 697 ms (n = 16, every question answered) | No |
+| Barge-in: voice paused | < 150 ms | **0.7–3.8 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 10) | Yes |
+| Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 9; one impossible reading excluded) | Yes |
+| Visual-verbal accuracy | correct answers | **100%** of graded answers in every run on 13 December (14/14 in the default configuration) on synthetic test scenes | Yes |
 | Frame filtering | save compute, keep information | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per question, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.94; 9 / 9 utterances | Yes |
 
-**Best configuration:** Groq `qwen/qwen3.8-27b`, views downscaled to 320 px, at most 2 views per question
-(now the defaults). Where the time goes (median per turn): speech-to-text finishing about 113 ms,
-**vision model first token about 450 ms**, first phrase about 40 ms, voice first audio about 145 ms. Even an
+**Default configuration** (measured above): Groq `qwen/qwen3.8-27b`, views downscaled to 320 px, at most
+2 views per question, Deepgram Aura voice. Where the time goes (median per turn): speech-to-text finishing
+114 ms, **vision model first token 458 ms**, first phrase about 40 ms, voice first audio 128 ms. Even an
 instant model would leave about 300 ms, so under 500 ms needs a vision model that answers an image
 question in under about 200 ms.
 
@@ -32,12 +32,14 @@ How each change moved the median:
 |---|---|---|
 | Laptop in Kolkata, Groq, 768 px / 3 views (11 Dec) | 991 ms | 13/13 |
 | Codespace in US East, Groq, 768 px / 3 views | 872 ms | 13/13 |
-| **Codespace in US East, Groq, 320 px / 2 views** | **749 ms** | **11/11** (`scene_change` not measured: rate-limited) |
+| Codespace in US East, Groq, 320 px / 2 views, Cartesia voice | 749 ms | 11/11 (`scene_change` rate-limited) |
+| **same, Deepgram Aura voice (default)** | **755 ms** (p95 919 ms) | **14/14** |
 | Codespace + self-hosted Qwen3-VL-4B on a Kaggle T4 GPU, 768 px | 1,377 ms | 14/14 |
 | same, 448 px | 1,049 ms | 7/7 |
 | same, 320 px / 2 views | 867 ms | 7/7 |
 
 - **Moving the server to the US** cut speech-to-text finishing from about 343 ms to about 113 ms. Network trips to the services fell from hundreds of milliseconds to 4–6 ms.
+- **Deepgram's voice** starts in 128 ms against Cartesia's 145 ms; the medians match (755 vs 749 ms) and Deepgram's slow tail is shorter (p95 919 vs 991 ms). It uses the same key as speech-to-text, and Cartesia's free credits ran out during benchmarking, so it is now the default.
 - **Smaller pictures** cut the vision model's work with no loss of accuracy on the test scenes. For small text on a real webcam, raise `VISION_MAX_SIDE`.
 - **A self-hosted model** (no rate limits) on Kaggle's free T4 GPU matched Groq at 867 ms. The T4 needs several hundred milliseconds to read each new image; a test that reuses the same image measured a misleading 95–136 ms because vLLM caches processed images. A faster GPU (A10G, L4) is the most likely way under 500 ms. See [docs/REPORT.md](docs/REPORT.md) section 12.
 
@@ -234,7 +236,7 @@ docs/                     report, demo script, measured results
 
 ## 6. Limitations
 
-- **Latency target.** Not met on free tiers: best median 749 ms with the server in US East (991 ms from India). The vision model's first token is the largest stage. See the report for the breakdown and options.
+- **Latency target.** Not met on free tiers: median 755 ms with the server in US East (991 ms from India). The vision model's first token is the largest stage. See the report for the breakdown and options.
 - **WebRTC measurements.** In WebRTC mode the page shows the server's latency figures: audio over RTP carries no frame sequence numbers, so the client-clock TTFAB is measured in WebSocket mode only.
 - **Free tiers.** Groq's free tier has per-minute and per-day token limits; a full benchmark can use up the daily quota. Gemini's free tier was slow and uneven.
 - **End of turn.** A fixed 220 ms pause can cut off a speaker who pauses mid-sentence.
