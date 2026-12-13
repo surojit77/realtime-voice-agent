@@ -14,7 +14,7 @@ The final benchmark ran on 13 December, with the server and benchmark client in 
 | Barge-in: voice paused | < 150 ms | 0.7–2.5 ms after the first frame of the interrupting speech (n = 8); about 35 ms after its first sound, counting the 32 ms frame | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 8); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
-| Visual-verbal accuracy | correct answers | 100% in every 13 December run (53 graded answers over five runs) on synthetic test scenes | Yes |
+| Visual-verbal accuracy | correct answers | 100% in every 13 December run (52 graded answers over five runs) on synthetic test scenes | Yes |
 | Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
@@ -273,12 +273,12 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | --- | --- | --- | --- | --- |
 | Laptop in Kolkata, Groq, 768 px / 3 views (11 Dec, section 5) | 991 ms | 1,190 ms | 14 | 13/13 |
 | Codespace US East, Groq, 768 px / 3 views | 872 ms | 1,059 ms | 15 | 13/13 |
-| **Codespace US East, Groq, 320 px / 2 views** | **749 ms** | **991 ms** | **12** | **12/12** |
+| **Codespace US East, Groq, 320 px / 2 views** | **749 ms** | **991 ms** | **12** | **11/11** |
 | Codespace + Qwen3-VL-4B on Kaggle T4, 768 px / 3 views | 1,377 ms | 1,747 ms | 16 | 14/14 |
 | same, 448 px / 3 views | 1,049 ms | 1,244 ms | 8 | 7/7 |
 | same, 320 px / 2 views | 867 ms | 1,159 ms | 8 | 7/7 |
 
-Rate-limited turns are excluded rather than counted as slow (1 of 16 and 4 of 16 in the two Groq runs).
+Rate-limited turns are excluded rather than counted as slow (1 of 16 and 4 of 16 in the two Groq runs). The n column counts TTFAB measurements, including the replies before an interruption, which are not graded. In the 320 px Groq run both `scene_change` turns were rate-limited, so that configuration has no `scene_change` result yet; `scene_change` was correct in every other run on 13 December.
 
 ### Where the time goes (US East, Groq)
 

@@ -15,7 +15,7 @@ benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all fou
 | Time to first audio byte (TTFAB) | < 500 ms | median **749 ms**, p95 991 ms, fastest 602 ms (n = 12) | No |
 | Barge-in: voice paused | < 150 ms | **0.7–2.5 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 8) | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 8) | Yes |
-| Visual-verbal accuracy | correct answers | **100%** in every run on 13 December (12/12 in the best configuration; 53/53 over five runs) on synthetic test scenes | Yes |
+| Visual-verbal accuracy | correct answers | **100%** in every run on 13 December (11/11 graded answers in the best configuration; 52/52 over five runs) on synthetic test scenes | Yes |
 | Frame filtering | save compute, keep information | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per question, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.94; 9 / 9 utterances | Yes |
@@ -32,7 +32,7 @@ How each change moved the median:
 |---|---|---|
 | Laptop in Kolkata, Groq, 768 px / 3 views (11 Dec) | 991 ms | 13/13 |
 | Codespace in US East, Groq, 768 px / 3 views | 872 ms | 13/13 |
-| **Codespace in US East, Groq, 320 px / 2 views** | **749 ms** | **12/12** |
+| **Codespace in US East, Groq, 320 px / 2 views** | **749 ms** | **11/11** (`scene_change` not measured: rate-limited) |
 | Codespace + self-hosted Qwen3-VL-4B on a Kaggle T4 GPU, 768 px | 1,377 ms | 14/14 |
 | same, 448 px | 1,049 ms | 7/7 |
 | same, 320 px / 2 views | 867 ms | 7/7 |
@@ -195,6 +195,7 @@ All settings are environment variables; see `.env.example`.
 | `VISION_STRATEGY` | adaptive | `adaptive`, `latest` or `uniform` frame selection |
 | `VISION_MAX_IMAGES` / `VISION_TILE` | 2 / true | Views per question, tiled into one image |
 | `VISION_MAX_SIDE` | 320 | Pixel size per view sent to the model (768 for small text) |
+| `CHUNK_FIRST_MIN_WORDS` / `CHUNK_FIRST_MAX_WORDS` | 3 / 7 | First spoken phrase: clause boundary after MIN words, or cut after MAX words |
 | `VISION_FRESH_WAIT_MS` | 120 | Wait for the frame requested when the user pauses |
 | `LOCAL_LLM_URL` / `LOCAL_LLM_MODEL` / `LOCAL_LLM_API_KEY` | (empty) | Self-hosted OpenAI-compatible vision model (vLLM); used automatically when set |
 | `VISION_CHANGE_THRESHOLD` | 0.015 | Keyframe sensitivity (raise for noisy webcams) |

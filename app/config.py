@@ -126,6 +126,9 @@ class Settings:
     # After asking the browser for a fresh frame at the pause, wait up to this long for it before
     # choosing images (0 = don't wait). Long enough for a nearby client, short for a far one.
     vision_fresh_wait_ms: int = field(default_factory=lambda: _int("VISION_FRESH_WAIT_MS", 120))
+    # First spoken phrase: cut at a clause boundary after at least MIN words, or after MAX words.
+    chunk_first_min_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MIN_WORDS", 3))
+    chunk_first_max_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MAX_WORDS", 7))
     vision_fps_min: float = field(default_factory=lambda: _float("VISION_FPS_MIN", 1.0))
     vision_fps_max: float = field(default_factory=lambda: _float("VISION_FPS_MAX", 5.0))
     vision_capture_side: int = field(default_factory=lambda: _int("VISION_CAPTURE_SIDE", 640))
