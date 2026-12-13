@@ -388,3 +388,16 @@ def test_interim_speculation_auto_follows_provider():
     assert Settings(local_llm_url="http://127.0.0.1:8001/v1", llm_api_key="", gemini_api_key="").speculate_on_interim
     assert not Settings(local_llm_url="", llm_api_key="gsk_x", gemini_api_key="", llm_provider="groq").speculate_on_interim
     assert Settings(local_llm_url="", llm_api_key="gsk_x", llm_provider="groq", speculate_on_interim_mode="true").speculate_on_interim
+
+
+def test_benchmark_grading_rejects_negated_answers():
+    from bench.run_benchmark import grade
+    assert grade("The circle is red.", ["red"], [])
+    assert not grade("The circle is not red.", ["red"], [])
+    assert not grade("I don't see a red circle.", ["red"], [])
+    assert grade("It isn't blue, it's red.", ["red"], [])
+    assert grade("The two colors were red and blue.", [], ["red", "blue"])
+    assert not grade("Red, but no blue.", [], ["red", "blue"])
+    assert grade("You showed me the number 42.", ["42", "forty-two"], [])
+    assert not grade("I see 420 there.", ["42"], [])   # whole numbers only
+    assert not grade("That is not a triangle.", ["triangle"], [])

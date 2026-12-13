@@ -12,7 +12,7 @@ benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all fou
 
 | Requirement | Target | Measured (best configuration) | Met |
 |---|---|---|---|
-| Time to first audio byte (TTFAB) | < 500 ms | default (Groq): median **755 ms**, p95 919 ms (n = 16). Fastest setup measured: self-hosted Qwen3-VL-2B on a free Kaggle T4, median **532 ms**, p95 562 ms, 9 of 28 answers under 500 ms | No (close) |
+| Time to first audio byte (TTFAB) | < 500 ms | default (Groq): median **755 ms**, p95 919 ms (n = 16). Fastest setup measured: self-hosted Qwen3-VL-2B on a free Kaggle T4, median **517–537 ms** in its fastest session (9 of 28 answers under 500 ms), but **696–860 ms** in other sessions of the same setup | No |
 | Barge-in: voice paused | < 150 ms | **0.7–3.8 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 10) | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 9; one impossible reading excluded) | Yes |
 | Visual-verbal accuracy | correct answers | **100%** of graded answers in every run on 13 December (14/14 in the default configuration) on synthetic test scenes | Yes |
@@ -41,11 +41,11 @@ How each change moved the median:
 | **same, model warmed up** (two runs, first phrase after 4 or 8 words) | **532–537 ms** (p95 562–639 ms, fastest 375 ms) | **28/28** |
 | same, agent restarted with startup warm-up (model on Kaggle already warm) | 517 ms (p95 586 ms, 3 of 8 under 500 ms) | 7/7 |
 
-Side-by-side tuning comparisons, self-hosted Qwen3-VL-2B (one Kaggle session, 2 runs each, every answer correct):
+Side-by-side tuning comparisons, self-hosted Qwen3-VL-2B (one Kaggle session, 2 runs each, every answer correct). Deepgram's connection speed also varied between runs (see above), so differences under about 100 ms are not conclusive:
 
 | Setting | A | B | Change |
 |---|---|---|---|
-| Start on the transcript's first draft | off: 847 ms | **on: 705 ms** | **−142 ms** (now on for self-hosted models) |
+| Start on the transcript's first draft | off: 847 ms | on: 705 ms | model starts ~50 ms earlier; the rest of the gap was Deepgram's speed (on for self-hosted models) |
 | Pictures | 256 px: 764 ms | 320 px: 798 ms | −34 ms (kept 320 for small text on real webcams) |
 | End-of-speech silence | 160 ms: 800 ms | 220 ms: 829 ms | −29 ms (kept 220 so slower speakers aren't cut off) |
 | One view for simple questions | off: 708 ms | on: 777 ms | no gain |
@@ -54,7 +54,9 @@ Side-by-side tuning comparisons, self-hosted Qwen3-VL-2B (one Kaggle session, 2 
 - **Moving the server to the US** cut speech-to-text finishing from about 343 ms to about 113 ms. Network trips to the services fell from hundreds of milliseconds to 4–6 ms.
 - **Deepgram's voice** starts in 128 ms against Cartesia's 145 ms; the medians match (755 vs 749 ms) and Deepgram's slow tail is shorter (p95 919 vs 991 ms). It uses the same key as speech-to-text, and Cartesia's free credits ran out during benchmarking, so it is now the default.
 - **A smaller self-hosted model** (Qwen3-VL-2B, free Kaggle T4) produced its first word in about 236 ms for fresh pictures, half of Groq's 458 ms. Its best session had a median of 517–537 ms with every answer correct; a later session on the same setup ran 150–250 ms slower throughout, so Kaggle machine and tunnel conditions vary a lot between sessions. Only comparisons run side by side in one session are reliable, and the table below uses those.
-- **Starting the model on the transcript's first draft** (`SPECULATE_ON_INTERIM`) cut the median by 142 ms (847 → 705 ms, 14/14 correct both ways) with the self-hosted model. It now switches on automatically for a self-hosted model, where a discarded attempt costs nothing. It stays off for Groq, where each discarded attempt spends free quota.
+- **Starting the model on the transcript's first draft** (`SPECULATE_ON_INTERIM`) started the model about 50 ms earlier. The side-by-side medians differed by 142 ms (847 → 705 ms), but most of that came from Deepgram running faster during the second run (next point). It is on automatically for a self-hosted model, where a discarded attempt costs nothing. On Groq it hit the free per-minute limit on every second or third question, so it stays off there.
+- **Deepgram's speed varies between connections.** Across all runs, speech-to-text finishing and the voice's first audio were either about 55 and 48 ms, or about 115 and 133 ms. The swing is about 140 ms per turn, and it is the largest source of difference between runs: bigger than the effect of most settings tested.
+- **Phrase buffering on the self-hosted model takes about 170 ms**: the time from the model's first word until the first phrase is complete enough to speak. On Groq, which writes faster, it is about 70 ms.
 - **Smaller pictures** cut the vision model's work with no loss of accuracy on the test scenes. For small text on a real webcam, raise `VISION_MAX_SIDE`.
 - **A self-hosted model** (no rate limits) on Kaggle's free T4 GPU matched Groq at 867 ms. The T4 needs several hundred milliseconds to read each new image; a test that reuses the same image measured a misleading 95–136 ms because vLLM caches processed images. A faster GPU (A10G, L4) is the most likely way under 500 ms. See [docs/REPORT.md](docs/REPORT.md) section 12.
 

@@ -102,7 +102,8 @@ class OpenAICompatLLM(LLMBase):
     async def warmup(self) -> None:
         """Open the TLS connection early (cheap models list call). For a self-hosted model, also
         send a few real-shaped questions: vLLM compiles GPU kernels for each new input shape the
-        first time it sees it, which measured about 130 ms extra per turn on a T4 until warm."""
+        first time it sees it. (A first run on a T4 was about 130 ms slower than later ones, but a
+        later test suggests differences between Kaggle sessions explain most of that.)"""
         try:
             await self.client.models.list()
         except Exception as exc:

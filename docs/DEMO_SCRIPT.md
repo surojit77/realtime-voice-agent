@@ -10,7 +10,7 @@
      TTS_PROVIDER=deepgram VISION_MAX_SIDE=320 VISION_MAX_IMAGES=2 python -m uvicorn app.main:app --port 8000
      ```
      Wait for `[llm] local warmed up with ...`.
-  3. Codespace terminal 2: warm everything up with `python -m bench.run_benchmark --runs 1 --gap 2`. It should show about 500–550 ms.
+  3. Codespace terminal 2: warm everything up with `python -m bench.run_benchmark --runs 1 --gap 2`. Expect about 520–860 ms: Kaggle sessions and Deepgram connections vary.
   4. Open the **Ports** tab, then open port 8000 in the browser. Keep **Transport: WebSocket**.
   - Without Kaggle, the default works too: start the server with `LLM_PROVIDER=groq` instead (slower, 755 ms, with free-tier rate limits).
 - **Browser timings:** the figures shown in the browser include one round trip between India and the US server, so expect them about 250 ms higher than the benchmark. Say this once in the video.
@@ -29,7 +29,7 @@
 | 1:35–1:55 | Memory | Put the objects down. Ask: "What was the first thing I showed you?" "What it said about earlier views stays in the conversation, so it can answer about things no longer on camera." |
 | 1:55–2:25 | Barge-in | Ask: "Describe everything you can see in detail." After about 2 seconds say "Stop." "The voice pauses on the first audio frame that sounds like speech, and the reply is cancelled after two frames, about 35 milliseconds later." Point at the barge-in figure. |
 | 2:25–2:50 | Vision stats line | Point at frames received vs keyframes, and images sent vs naive. "Most frames are skipped; each question sends one small tiled image, so the model has fewer pixels to read." |
-| 2:50–3:35 | README results table | "Measured next to the server: with this self-hosted model, a median of about 520 to 535 milliseconds to first audio, many answers under 500, and every answer correct. With Groq, which needs no GPU, it is 755. Interruptions stop the voice within about 2 milliseconds of the first speech frame. The target was 500 milliseconds; I am about 20 to 35 milliseconds away." |
+| 2:50–3:35 | README results table | "Measured next to the server: with this self-hosted model, a median of about 520 milliseconds in its best session, with many answers under 500, though other sessions were slower, up to about 860. Every answer was correct. With Groq, which needs no GPU, it is 755. Interruptions stop the voice within about 2 milliseconds of the first speech frame. The target was 500 milliseconds: the best session came within about 20 milliseconds, but not consistently." |
 | 3:35–3:50 | Report, section 12 | "The report breaks down every stage: moving next to the services, smaller pictures, a different voice, a smaller model and warm-up each cut the time from 991 to about 520 milliseconds. A faster GPU than the free T4 is the clearest way under 500." |
 | 3:50–4:00 | Repository page | "Everything is reproducible: the benchmark, the Codespaces setup, the Kaggle notebook and the tests are in the repository." |
 

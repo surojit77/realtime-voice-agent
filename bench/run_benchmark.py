@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import re
 import json
 import random
 import struct
@@ -270,9 +271,7 @@ class BenchClient:
         if not sc.barge_in:
             res["false_pauses"] = len(self.pauses) - pauses_before
         if sc.expect_any or sc.expect_all:
-            low = reply.lower()
-            ok = (not sc.expect_any or any(k in low for k in sc.expect_any)) and all(k in low for k in sc.expect_all)
-            res["correct"] = ok
+            res["correct"] = grade(reply, sc.expect_any, sc.expect_all)
         await asyncio.sleep(0.1)
         if turn in self.metrics:
             m = self.metrics[turn]
@@ -303,6 +302,26 @@ def pct(vals: list[float]) -> dict:
     return {"n": int(v.size), "mean": round(v.mean(), 1), "p50": round(np.percentile(v, 50), 1),
             "p90": round(np.percentile(v, 90), 1), "p95": round(np.percentile(v, 95), 1),
             "min": round(v.min(), 1), "max": round(v.max(), 1)}
+
+
+_NEGATION = re.compile(r"\b(not|no|never|isn't|aren't|wasn't|weren't|don't|doesn't|didn't|can't|cannot|without)\b")
+
+
+def _affirmed(low: str, keyword: str) -> bool:
+    """keyword appears and is not negated by one of the three words just before it
+    ("the circle is not red" does not count as answering "red")."""
+    for m in re.finditer(r"(?<![a-z0-9])" + re.escape(keyword) + r"(?![a-z0-9])", low):
+        clause = re.split(r"[,.;:!?]", low[: m.start()])[-1]  # only words in the same clause
+        before = clause.split()[-3:]
+        if not _NEGATION.search(" ".join(before)):
+            return True
+    return False
+
+
+def grade(reply: str, expect_any: list[str], expect_all: list[str]) -> bool:
+    low = reply.lower().replace("\u2019", "'")
+    return ((not expect_any or any(_affirmed(low, k) for k in expect_any))
+            and all(_affirmed(low, k) for k in expect_all))
 
 
 def summarise(results: list[dict], extra: dict) -> dict:

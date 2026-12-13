@@ -267,6 +267,7 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | Provider race | The winner's first token is no longer held back while the losing streams close; they close in the background (regression test: a loser with a 0.5 s teardown no longer delays the first token). A provider that answers in the same instant as the winner is now closed too, and the winner's stream is closed when its reply is cancelled (regression test with an exact tie). This affects only the race mode (`LLM_PROVIDER=auto` with two keys), not the Groq-only runs below |
 | Question-aware views (option, off) | `VISION_VIEWS_BY_QUESTION=true` sends only the current view unless the question is about a change or several things ("which two", "what changed"). Measured with Groq at 320 px (2 runs each, 12/12 correct both ways): median 853 ms against 801 ms for up to 2 views, within Groq's run-to-run spread (single turns 634 to 1,633 ms). At 320 px the images are already small enough that halving them does not speed up Groq, so it stays off ([raw results](results/codespaces-groq-views-by-question/)) |
 | Default voice: Deepgram Aura | Measured against Cartesia in the same setup (below). Same median, shorter tail, no separate credits |
+| Stricter answer grading | A keyword now counts only if it is not negated in the same clause ("the circle is not red" no longer counts as "red"). Regrading all 300 recorded answers with the stricter rule changed none of them |
 | Benchmark retries rate-limited questions | In every run, the fourth question (`scene_change`) hit Groq's per-minute token limit and was skipped. The benchmark now waits 30 s and asks a rate-limited question once more (`--retry-rate-limited`, 0 turns it off), so every scenario gets a result |
 | Measurement guard | Cancel readings faster than one 32 ms audio frame after the interrupting speech began (seen twice, 3.5 and 4.3 ms) cannot come from that speech. They are kept in the raw results, marked as suspect, and left out of the statistics |
 
@@ -313,7 +314,7 @@ Qwen3-VL-2B on the same Kaggle T4, behind the same tunnel, produced its first wo
 
 The roughly 130 ms difference first looked like warm-up: vLLM compiles GPU kernels the first time it meets a new input shape, and its log on Kaggle warned about this. The agent now sends a few warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`, default 3 rounds), using random pictures in the sizes a turn sends. A later test did not support warm-up as the main cause. On a freshly started Kaggle session, a run straight after the agent's warm-up had a median of 696 ms ([raw results](results/kaggle-2b-tuning/fresh-start/)). That whole session then stayed 150–250 ms slower than the earlier one, however many requests it served. The more likely explanation is variation between Kaggle machines and tunnel routes. Single runs from different sessions are therefore not comparable within about ±150 ms. Settings are compared side by side within one session (below).
 
-The first spoken phrase was compared at "after 4 words" against the default "after 8 words" (`chunk_first_max_words=3,7`): 537 against 532 ms, so no gain. Once warm, the 2B model writes words fast enough that the phrase is complete within a few tens of milliseconds.
+The first spoken phrase was compared at "after 4 words" against the default "after 8 words" (`chunk_first_max_words=3,7`): 537 against 532 ms, so no gain from the word limit. The stage timings show phrase buffering is still large, though: about 170 ms from the 2B model's first word to a complete first phrase (next section).
 
 ### Tuning comparisons (self-hosted Qwen3-VL-2B, one Kaggle session)
 
@@ -321,7 +322,7 @@ Each setting was compared side by side, 2 runs per value, 14 graded answers each
 
 | Setting | A | B | Median change | Decision |
 | --- | --- | --- | --- | --- |
-| Start on the transcript's first draft (`speculate_on_interim`) | off: 847 ms (p90 974) | on: 705 ms (p90 774) | −142 ms | On for self-hosted models (`SPECULATE_ON_INTERIM=auto`). The model starts before the final transcript, and the answer is used only if the final transcript matches; a discarded attempt costs nothing on your own GPU. The "on" runs came second, while the session was getting slower, so the gain is not an ordering effect. Off for Groq, where a discarded attempt spends free quota; not yet measured there |
+| Start on the transcript's first draft (`speculate_on_interim`) | off: 847 ms (p90 974) | on: 705 ms (p90 774) | −142 ms in total, but only about −50 ms from speculation itself | On for self-hosted models (`SPECULATE_ON_INTERIM=auto`): the answer is used only if the final transcript matches, and a discarded attempt costs nothing on your own GPU. The stage timings show the model started about 50 ms earlier (run start 117 → 66 ms). Most of the remaining gap was Deepgram's voice starting in 48 ms instead of 133 ms in the second run, which speculation does not affect. Off for Groq (see below) |
 | Picture size (`vision_max_side`) | 256 px: 764 ms | 320 px: 798 ms | −34 ms | Kept 320 px. A small gain, and 256 px risks small text on real webcams |
 | End-of-speech silence (`eou_silence_ms`) | 160 ms: 800 ms | 220 ms: 829 ms | −29 ms | Kept 220 ms, so slower speakers are not cut off mid-sentence |
 | One view for simple questions (`vision_views_by_question`) | off: 708 ms | on: 777 ms | no gain | Off |
@@ -330,6 +331,21 @@ Each setting was compared side by side, 2 runs per value, 14 graded answers each
 Two follow-up runs the same night:
 - **Groq with first-draft speculation:** without it, the median was 821 ms (14/14). With it, every second or third question hit Groq's free per-minute token limit, because each discarded attempt is a full request. The answers that got through took 678–1,447 ms, and the daily quota then ran out mid-run (the run was stopped, so it has no saved summary). Speculation therefore stays off for hosted free tiers, which the `auto` setting already does.
 - **Full self-hosted run with speculation on:** median 860 ms, p95 1,101 ms, 14/14 correct, cancel 32.2–32.7 ms ([raw results](results/kaggle-2b-tuning/full-run-speculation-on/)). The same setting measured 705 ms an hour earlier in the same session. The session as a whole slowed down over the night, so this run is not used as a headline figure.
+
+### What the stage timings show
+
+Computed from the raw results (medians per run, ms; the model's first word is measured from its own request, and phrase buffering from that first word to a complete first phrase):
+
+| Run | Transcript final | Model first word | Phrase buffering | Voice first audio | Total |
+| --- | --- | --- | --- | --- | --- |
+| Groq, Deepgram voice (default) | 114 | 449 | about 70 | 128 | 755 |
+| 2B, fastest session (warm restart) | 63 | 220 | about 170 | 47 | 517 |
+| 2B, slowest session (late full run) | 72 | 399 | about 220 | 137 | 860 |
+
+Three findings:
+1. **Deepgram is either fast or slow, per connection.** Across all 2B runs, the transcript finished in about 55–66 ms whenever the voice started in about 48 ms, and in about 112–117 ms whenever the voice took about 100–137 ms. That swing (about 140 ms per turn) changes between runs, even within one session. It explains much of the run-to-run variation and confounds the side-by-side comparisons above. The cause is not known; picking the faster of two connections at session start is a possible fix that has not been tried.
+2. **The self-hosted model's first word also varied** between sessions (220 against 399 ms), so the Kaggle machine or tunnel varies too.
+3. **Phrase buffering on the 2B model takes 160–220 ms**, against about 70 ms on Groq. The 2B model, or the tunnel, delivers words more slowly. A time-based first-phrase flush (speak the first few words if no phrase boundary has arrived within a short time) could cut this; the word-count limit alone did not.
 
 ### Decision and remaining gap
 
