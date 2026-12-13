@@ -259,3 +259,42 @@ def test_origin_check_allows_same_origin_behind_proxy(monkeypatch):
     monkeypatch.setenv("CODESPACE_NAME", "xyz")
     monkeypatch.setenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
     assert origin_allowed("https://xyz-8000.app.github.dev")
+
+
+def test_race_does_not_wait_for_slow_loser_cleanup():
+    import asyncio, time
+    from app.providers.llm import LLMBase, RaceLLM
+
+    closed = []
+
+    class Fast(LLMBase):
+        name = "fast"
+        async def stream(self, messages):
+            await asyncio.sleep(0.01)
+            yield "hello"
+            yield " world"
+
+    class SlowLoser(LLMBase):
+        name = "slow"
+        async def stream(self, messages):
+            try:
+                await asyncio.sleep(10)
+                yield "late"
+            finally:
+                await asyncio.sleep(0.5)  # slow connection teardown
+                closed.append(True)
+
+    async def run():
+        race = RaceLLM([Fast(), SlowLoser()])
+        t0 = time.perf_counter()
+        gen = race.stream([{"role": "user", "content": "hi"}])
+        first = await gen.__anext__()
+        first_ms = (time.perf_counter() - t0) * 1000
+        rest = [tok async for tok in gen]
+        await asyncio.sleep(0.7)  # background cleanup still finishes
+        return first, first_ms, rest
+
+    first, first_ms, rest = asyncio.run(run())
+    assert first == "hello" and rest == [" world"]
+    assert first_ms < 200, first_ms   # was ~510 ms when cleanup blocked the first token
+    assert closed == [True]

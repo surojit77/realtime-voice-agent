@@ -196,9 +196,22 @@ class RaceLLM(LLMBase):
         self.llms = llms
         self.last_winner: str | None = None
         self._blocked_until: dict[str, float] = {}  # provider -> time its rate limit lifts
+        self._cleanup: set[asyncio.Task] = set()  # losers being closed in the background
 
     async def warmup(self) -> None:
         await asyncio.gather(*(m.warmup() for m in self.llms))
+
+    @staticmethod
+    async def _close_losers(losers) -> None:
+        for task, gen in losers:
+            try:
+                await task
+            except BaseException:  # noqa: BLE001 - cancelled or failed: both fine here
+                pass
+            try:
+                await gen.aclose()
+            except BaseException:  # noqa: BLE001
+                pass
 
     async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
         self.last_usage, self.last_winner = None, None
@@ -227,14 +240,15 @@ class RaceLLM(LLMBase):
                             print(f"[llm] {m.name} failed in race: {str(exc)[:160]}")
                         errors.append(exc)
         finally:
-            for task, m in pending.items():  # losers: stop their HTTP streams
+            # Losers: cancel now, but close their HTTP streams in the background so the winner's
+            # first token is not held back by a slow connection teardown.
+            losers = [(task, gens[m]) for task, m in pending.items()]
+            for task, _ in losers:
                 task.cancel()
-            for task, m in pending.items():
-                try:
-                    await task
-                except BaseException:
-                    pass
-                await gens[m].aclose()
+            if losers:
+                t = asyncio.ensure_future(self._close_losers(losers))
+                self._cleanup.add(t)
+                t.add_done_callback(self._cleanup.discard)
         if winner is None:
             if errors:
                 raise errors[0]

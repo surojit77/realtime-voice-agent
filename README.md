@@ -45,36 +45,6 @@ Earlier history (11–12 December, from India): median 991 ms and 970 ms; Deepgr
 1,091 ms (VAD stays the default); Gemini 1.1 s to first token, used only as a fallback in the provider race;
 two-stage barge-in and a fix to the benchmark's test clips. Details are in the report, sections 10–11.
 
----|---|---|---|
-| Time to first audio byte (TTFAB) | < 500 ms | median **991 ms**, p95 1,190 ms (n = 14) | No |
-| Barge-in, from the first sound of the interruption | < 150 ms | **258 ms** (n = 3; V3 rule, before the two-stage barge-in below) | No |
-| Barge-in, from the frame where speech was detected | < 150 ms | 66 ms (n = 3); 63 to 73 ms in the browser | Yes |
-| Server cancel of generation + synthesis | as fast as possible | 0.3 ms (n = 1) | Yes |
-| Visual-verbal accuracy | correct answers | **13 / 13** on synthetic test scenes (small sample) | Yes |
-| Frame filtering | save compute, keep information | **84%** of frames not kept as keyframes; **99%** of frames within the change threshold of a kept keyframe (thumbnail-similarity proxy, not a semantic measure) | Yes |
-| Images sent to the model | fewer tokens | **1** tiled image per question, 90% fewer than sending every frame | Yes |
-| VAD precision (offline test) | precise detection | frame precision **0.975**, F1 0.94; 9 / 9 utterances; 1 false start in 5 noise clips | Yes |
-
-10 of 24 turns in this run hit Groq's free-tier limit and were excluded; the provider race added since then answers those turns with Gemini instead. The raw per-turn JSON files are written to `bench/results/<timestamp>/` on the machine that runs the benchmark.
-
-The three cloud services take **984 of the 986 ms** mean latency; the pipeline's own work adds about 2 ms. With faster simulated services, the same pipeline reaches a **447 ms** median (mock run, [summary](docs/sample-mock-run/summary_stream.md)). The report explains the gap and how to close it.
-
-**Measured follow-ups** (12 December, [summary](docs/results/live-2026-12-12/summary_turn_detection.md)):
-
-- **Second day, same setup:** median TTFAB 970 ms, 7/7 correct. This confirms the first result.
-- **Deepgram Flux turn detection** (`TURN_DETECTION=flux`): median 1,091 ms, 6/6 correct. It is about 120 ms *slower* from India, because Flux confirms the end of turn 370 to 950 ms after speech against 220 ms for the VAD path. VAD stays the default.
-- **Gemini as a second model:** first token 1.1 s (`gemini-flash-lite-latest`) against 0.7 s for Groq, and up to 13.7 s when Gemini's free tier was busy. It is used only in the **provider race**, where the faster answer wins. In practice Gemini answers when Groq is rate-limited, so turns are no longer skipped.
-- **No long silences:** if the model has not started within 4 s, the agent says so and listens again.
-- **WebRTC transport** (choose it on the page): Opus audio with a jitter buffer and browser echo cancellation; verified in headless Chrome, with barge-in at 62 ms.
-
-**V4: two-stage barge-in** (needs a live re-measure with `--scenarios barge_in`):
-
-- The first audio frame that is *probably* speech (VAD ≥ 0.25) **pauses** the agent's voice at once. On test speech that fires 24 to 56 ms after speech starts, against 88 to 120 ms for the old rule.
-- 2 frames of clear speech (64 ms) **confirm** the interruption: generation and synthesis are cancelled without waiting on any network call, and the queued voice is dropped.
-- If speech is not confirmed within 300 ms (a cough, a knock), the voice **resumes** where it paused.
-- In mock tests: voice paused within 1 ms of the interrupting speech's first frame, cancel confirmed at 33 ms, no pauses during uninterrupted replies.
-- **Measurement fix:** the spoken test clips were trimmed with a fixed loudness threshold, which a click at the start of the Deepgram clip fooled. The "Okay, stop" clip began with **200 ms of near-silence** (−50 to −60 dBFS, no zero crossings) that the benchmark counted as speech. The first live V4 run gave 194 ms (pause) and 258 ms (cancel) measured from the file start, which is about 0–10 ms and 60 ms from where the voice really begins. Clips are now trimmed to the real voice onset and end (within 30 dB of the clip's peak for 30 ms); re-run the benchmark to replace both the barge-in and TTFAB figures.
-
 ---
 
 ## 1. Quick start
