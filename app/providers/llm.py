@@ -48,6 +48,17 @@ def rate_limit_wait(exc: BaseException) -> float | None:
     return total or 10.0
 
 
+def _is_server_error(exc: BaseException) -> bool:
+    """A provider-side failure worth one retry: HTTP 5xx, or an error event in the stream with no
+    status (the OpenAI client raises APIError("Internal server error") for those). Never 429/4xx."""
+    status = getattr(exc, "status_code", None)
+    if status is not None:
+        return 500 <= int(status) < 600
+    if isinstance(exc, (asyncio.TimeoutError, asyncio.CancelledError)):
+        return False
+    return type(exc).__name__ in {"APIError", "InternalServerError", "APIConnectionError"} and rate_limit_wait(exc) is None
+
+
 def describe_error(exc: Exception) -> str:
     """Status code plus the provider's own error message, as short as possible."""
     status = getattr(exc, "status_code", None)
@@ -133,6 +144,22 @@ class OpenAICompatLLM(LLMBase):
         print(f"[llm] {self.name} warmed up with {n} questions in {_time.perf_counter() - t0:.1f} s")
 
     async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
+        """Streams the reply. A server-side failure before the first token (HTTP 5xx, or an
+        "Internal server error" in the stream, as a self-hosted vLLM behind a tunnel produced once)
+        is retried once, so the user hears an answer instead of silence. Rate limits are not."""
+        produced = False
+        for attempt in (1, 2):
+            try:
+                async for tok in self._stream_once(messages):
+                    produced = True
+                    yield tok
+                return
+            except Exception as exc:
+                if produced or attempt == 2 or not _is_server_error(exc):
+                    raise
+                print(f"[llm] {self.name} server error before the first token ({str(exc)[:80]}); retrying once")
+
+    async def _stream_once(self, messages: list[dict]) -> AsyncIterator[str]:
         self.last_usage = None
         kwargs = dict(
             model=self.ep.model,

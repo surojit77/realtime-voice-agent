@@ -138,9 +138,11 @@ class Settings:
     # First spoken phrase: cut at a clause boundary after at least MIN words, or after MAX words.
     chunk_first_min_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MIN_WORDS", 3))
     chunk_first_max_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MAX_WORDS", 7))
-    # Speak the first finished words if no phrase boundary arrives this long after the first token
-    # (0 = off). For slow-writing self-hosted models; to be measured.
-    chunk_first_flush_ms: int = field(default_factory=lambda: _int("CHUNK_FIRST_FLUSH_MS", 0))
+    # Speak the first finished words if no phrase boundary arrives this long after the first token.
+    # "auto": 60 ms for a self-hosted model (phrase buffering fell from 195 to 126 ms on a Kaggle T4),
+    # off for hosted models, which write fast enough that a phrase is ready in about 70 ms.
+    chunk_first_flush_mode: str = field(default_factory=lambda: _env("CHUNK_FIRST_FLUSH_MS", "auto").lower())
+    chunk_first_flush_ms: int = 0  # resolved in __post_init__
     # Question-aware views: send one view (the current one) unless the question is about a change or
     # several things ("what changed", "which two"), then up to VISION_MAX_IMAGES views.
     vision_views_by_question: bool = field(default_factory=lambda: _bool("VISION_VIEWS_BY_QUESTION", False))
@@ -211,6 +213,8 @@ class Settings:
         return kind
 
     def __post_init__(self) -> None:
+        flush = self.chunk_first_flush_mode
+        self.chunk_first_flush_ms = (60 if self.resolved_llm() == "local" else 0) if flush == "auto" else int(flush or 0)
         mode = self.speculate_on_interim_mode
         if mode == "auto":
             self.speculate_on_interim = self.resolved_llm() == "local"

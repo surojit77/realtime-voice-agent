@@ -465,3 +465,50 @@ def test_deepgram_probe_keeps_the_fastest_connection():
             await tts.close()
 
     asyncio.run(run())
+
+
+def test_model_server_error_before_first_token_is_retried_once():
+    import asyncio
+    from app.providers.llm import OpenAICompatLLM, endpoints
+
+    class APIError(Exception):  # same name as the OpenAI client's error, no status code
+        pass
+
+    cfg = Settings(local_llm_url="http://127.0.0.1:9/v1", llm_api_key="", gemini_api_key="")
+    llm = OpenAICompatLLM(cfg, endpoints(cfg)["local"])
+    calls = {"n": 0}
+
+    async def flaky(messages):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise APIError("Internal server error")
+        for t in ("The ", "card ", "says 42."):
+            yield t
+
+    llm._stream_once = flaky
+    out = asyncio.run(_collect(llm.stream([])))
+    assert out == ["The ", "card ", "says 42."] and calls["n"] == 2
+
+    class RateLimit(Exception):
+        status_code = 429
+
+    async def limited(messages):
+        raise RateLimit("429 rate limit reached")
+        yield ""
+
+    llm._stream_once = limited
+    try:
+        asyncio.run(_collect(llm.stream([])))
+        raise AssertionError("rate limits must not be retried")
+    except RateLimit:
+        pass
+
+
+async def _collect(agen):
+    return [t async for t in agen]
+
+
+def test_first_phrase_flush_auto_follows_provider():
+    assert Settings(local_llm_url="http://127.0.0.1:8001/v1", llm_api_key="", gemini_api_key="").chunk_first_flush_ms == 60
+    assert Settings(local_llm_url="", llm_api_key="gsk_x", llm_provider="groq").chunk_first_flush_ms == 0
+    assert Settings(local_llm_url="", llm_api_key="gsk_x", llm_provider="groq", chunk_first_flush_mode="80").chunk_first_flush_ms == 80

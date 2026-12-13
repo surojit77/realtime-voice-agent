@@ -267,7 +267,7 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | Provider race | The winner's first token is no longer held back while the losing streams close; they close in the background (regression test: a loser with a 0.5 s teardown no longer delays the first token). A provider that answers in the same instant as the winner is now closed too, and the winner's stream is closed when its reply is cancelled (regression test with an exact tie). This affects only the race mode (`LLM_PROVIDER=auto` with two keys), not the Groq-only runs below |
 | Question-aware views (option, off) | `VISION_VIEWS_BY_QUESTION=true` sends only the current view unless the question is about a change or several things ("which two", "what changed"). Measured with Groq at 320 px (2 runs each, 12/12 correct both ways): median 853 ms against 801 ms for up to 2 views, within Groq's run-to-run spread (single turns 634 to 1,633 ms). At 320 px the images are already small enough that halving them does not speed up Groq, so it stays off ([raw results](results/codespaces-groq-views-by-question/)) |
 | Default voice: Deepgram Aura | Measured against Cartesia in the same setup (below). Same median, shorter tail, no separate credits |
-| Two options from the stage timings (off until measured) | `CHUNK_FIRST_FLUSH_MS`: if no phrase boundary arrives that long after the model's first word, the finished words so far (at least two, never part of a word) go to the voice. `TTS_PROBE_CONNECTIONS`: at session start, open several Deepgram voice connections, time a two-character test phrase on each and keep the fastest. Both are covered by unit tests, including a stand-in Deepgram server with connections of different speeds |
+| Two options from the stage timings | `CHUNK_FIRST_FLUSH_MS`: if no phrase boundary arrives that long after the model's first word, the finished words so far (at least two, never part of a word) go to the voice. `TTS_PROBE_CONNECTIONS`: at session start, open several Deepgram voice connections, time a two-character test phrase on each and keep the fastest. Both are covered by unit tests, including a stand-in Deepgram server with connections of different speeds |
 | Stricter answer grading | A keyword now counts only if it is not negated in the same clause ("the circle is not red" no longer counts as "red"). Regrading all 300 recorded answers with the stricter rule changed none of them |
 | Benchmark retries rate-limited questions | In every run, the fourth question (`scene_change`) hit Groq's per-minute token limit and was skipped. The benchmark now waits 30 s and asks a rate-limited question once more (`--retry-rate-limited`, 0 turns it off), so every scenario gets a result |
 | Measurement guard | Cancel readings faster than one 32 ms audio frame after the interrupting speech began (seen twice, 3.5 and 4.3 ms) cannot come from that speech. They are kept in the raw results, marked as suspect, and left out of the statistics |
@@ -347,6 +347,19 @@ Three findings:
 1. **Deepgram is either fast or slow, per connection.** Across all 2B runs, the transcript finished in about 55–66 ms whenever the voice started in about 48 ms, and in about 112–117 ms whenever the voice took about 100–137 ms. That swing (about 140 ms per turn) changes between runs, even within one session. It explains much of the run-to-run variation and confounds the side-by-side comparisons above. The cause is not known; picking the faster of two connections at session start is a possible fix that has not been tried.
 2. **The self-hosted model's first word also varied** between sessions (220 against 399 ms), so the Kaggle machine or tunnel varies too.
 3. **Phrase buffering on the 2B model takes 160–220 ms**, against about 70 ms on Groq. The 2B model, or the tunnel, delivers words more slowly. A time-based first-phrase flush (speak the first few words if no phrase boundary has arrived within a short time) could cut this; the word-count limit alone did not.
+
+### Two fixes tested from the stage timings
+
+Same Kaggle session, side by side (`--compare-config chunk_first_flush_ms=0,60`, 2 runs each), with the voice-connection probe on ([raw results](results/kaggle-2b-tuning/first-phrase-flush/)):
+
+| | Transcript final | Model first word | Phrase buffering | Voice first audio | Total median | Accuracy |
+| --- | --- | --- | --- | --- | --- | --- |
+| No time limit | 62 ms | 378 ms | 195 ms | 132 ms | 812 ms | 14/14 |
+| First phrase after at most 60 ms | 112 ms | 370 ms | **126 ms** | 130 ms | **768 ms** | 12/13 |
+
+- **The time limit on the first phrase works:** −68 ms of phrase buffering. The transcript happened to finish 50 ms later during that run, so the total understates the gain. It is now on automatically for a self-hosted model (`CHUNK_FIRST_FLUSH_MS=auto` → 60 ms). Hosted models write fast enough that it rarely triggers, so it stays off for them.
+- **The one miss was the model server, not the time limit.** For `memory_set`, the Kaggle server answered "Internal server error" before any word, so that turn had no audio, and the following `memory_recall` correctly had no number to recall. The agent now retries once when a server error arrives before the first word (rate limits are never retried).
+- **Picking the fastest Deepgram voice connection does not help.** Three connections opened together answered the test phrase in 129, 130 and 130 ms, and in a second session in 132, 137 and 152 ms. Deepgram's fast and slow phases change over time, not per connection, so `TTS_PROBE_CONNECTIONS` stays off.
 
 ### Decision and remaining gap
 
