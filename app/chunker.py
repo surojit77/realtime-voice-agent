@@ -6,6 +6,7 @@ phrases are cut at sentence boundaries for better prosody.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import AsyncIterator
 
@@ -19,22 +20,65 @@ def clean(text: str) -> str:
 
 
 async def phrase_chunks(
-    tokens: AsyncIterator[str], first_min_words: int = 3, first_max_words: int = 7, max_words: int = 28
+    tokens: AsyncIterator[str], first_min_words: int = 3, first_max_words: int = 7, max_words: int = 28,
+    first_flush_ms: float = 0,
 ) -> AsyncIterator[str]:
+    """``first_flush_ms`` > 0: if the first phrase has no boundary yet that long after the first
+    token, speak the complete words so far (at least two). Helps models that write slowly, where
+    waiting for a clause or 7 words took about 170 ms; 0 keeps the word rules only."""
     buf = ""
     first = True
-    async for tok in tokens:
-        buf += clean(tok)
+    t_first = None
+    loop = asyncio.get_running_loop()
+    it = tokens.__aiter__()
+    nxt: asyncio.Future | None = None
+    try:
         while True:
-            cut = _find_cut(buf, first, first_min_words, first_max_words, max_words)
-            if cut is None:
+            if nxt is None:
+                nxt = asyncio.ensure_future(it.__anext__())
+            timeout = None
+            if first and first_flush_ms > 0 and t_first is not None:
+                timeout = max(0.0, first_flush_ms / 1000 - (loop.time() - t_first))
+            done, _ = await asyncio.wait({nxt}, timeout=timeout)
+            if not done:  # first phrase is taking too long: speak the finished words now
+                cut = _word_cut(buf, 2)
+                if cut is not None:
+                    phrase, buf = buf[:cut].strip(), buf[cut:]
+                    yield phrase + " "
+                    first = False
+                else:
+                    t_first = None  # not two whole words yet: wait for the next token
+                continue
+            task, nxt = nxt, None
+            try:
+                tok = task.result()
+            except StopAsyncIteration:
                 break
-            phrase, buf = buf[:cut].strip(), buf[cut:]
-            if phrase:
-                yield phrase + " "
-                first = False
+            if t_first is None:
+                t_first = loop.time()
+            buf += clean(tok)
+            while True:
+                cut = _find_cut(buf, first, first_min_words, first_max_words, max_words)
+                if cut is None:
+                    break
+                phrase, buf = buf[:cut].strip(), buf[cut:]
+                if phrase:
+                    yield phrase + " "
+                    first = False
+    finally:
+        if nxt is not None and not nxt.done():
+            nxt.cancel()
     if buf.strip():
         yield buf.strip() + " "
+
+
+def _word_cut(buf: str, min_words: int) -> int | None:
+    """Index just after the last complete word (one followed by whitespace), if there are at
+    least ``min_words`` complete words; never splits a word that may still be growing."""
+    end = max(buf.rfind(" "), buf.rfind("\t"))
+    if end <= 0 or len(buf[:end].split()) < min_words:
+        return None
+    return end + 1
 
 
 def _find_cut(buf: str, first: bool, fmin: int, fmax: int, maxw: int) -> int | None:

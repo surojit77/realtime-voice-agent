@@ -216,7 +216,7 @@ class Session:
             self.history.clear()
         elif kind == "config" and self.cfg.allow_debug_hints:
             for key in ("vision_strategy", "vision_max_images", "speculative", "speculate_on_interim", "pipeline",
-                        "eou_silence_ms", "vision_enabled", "turn_detection", "llm_provider", "vision_fresh_wait_ms", "vision_views_by_question", "vision_max_side", "llm_history_turns", "chunk_first_min_words", "chunk_first_max_words",
+                        "eou_silence_ms", "vision_enabled", "turn_detection", "llm_provider", "vision_fresh_wait_ms", "vision_views_by_question", "vision_max_side", "llm_history_turns", "chunk_first_min_words", "chunk_first_max_words", "chunk_first_flush_ms",
                         "barge_pause_threshold", "barge_confirm_frames", "vad_start_frames"):
                 if key in msg:
                     setattr(self.cfg, key, _coerce(getattr(self.cfg, key), msg[key]))
@@ -629,7 +629,8 @@ class Session:
                     if text:
                         yield text
                     return
-                async for p in phrase_chunks(tokens(), self.cfg.chunk_first_min_words, self.cfg.chunk_first_max_words):
+                async for p in phrase_chunks(tokens(), self.cfg.chunk_first_min_words, self.cfg.chunk_first_max_words,
+                                             first_flush_ms=self.cfg.chunk_first_flush_ms):
                     if "first_phrase" not in run.t:
                         run.t["first_phrase"] = now()
                     run.reply_text += p

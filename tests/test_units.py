@@ -401,3 +401,67 @@ def test_benchmark_grading_rejects_negated_answers():
     assert grade("You showed me the number 42.", ["42", "forty-two"], [])
     assert not grade("I see 420 there.", ["42"], [])   # whole numbers only
     assert not grade("That is not a triangle.", ["triangle"], [])
+
+
+def test_first_phrase_time_flush_for_slow_models():
+    import asyncio
+    from app.chunker import phrase_chunks
+
+    async def slow(tokens, gap):
+        for t in tokens:
+            yield t
+            await asyncio.sleep(gap)
+
+    toks = ["The ", "number ", "on ", "the ", "card ", "is ", "forty", "-two."]
+
+    async def run(flush):
+        loop = asyncio.get_running_loop()
+        t0, out, first_at = loop.time(), [], None
+        async for p in phrase_chunks(slow(toks, 0.03), first_flush_ms=flush):
+            if first_at is None:
+                first_at = loop.time() - t0
+            out.append(p)
+        return out, first_at
+
+    plain, t_plain = asyncio.run(run(0))
+    fast, t_fast = asyncio.run(run(60))
+    assert "".join(plain).split() == "".join(fast).split()  # same words, nothing lost or split
+    assert fast[0].strip() == "The number"                   # two whole words after 60 ms
+    assert t_fast < 0.1 < t_plain                             # first phrase much sooner
+    assert all(not p.strip().endswith("forty") for p in fast)  # never cuts inside a word
+
+
+def test_deepgram_probe_keeps_the_fastest_connection():
+    import asyncio, itertools, json
+    from websockets.asyncio.server import serve
+    from app.providers.tts import DeepgramTTS
+
+    delays = itertools.cycle([0.12, 0.01, 0.08])  # the second connection answers fastest
+
+    async def handler(ws):
+        delay, me = next(delays), id(ws)
+        async for msg in ws:
+            kind = json.loads(msg).get("type")
+            if kind == "Flush":
+                await asyncio.sleep(delay)
+                await ws.send(b"\x00\x00" * 160)
+                await ws.send(json.dumps({"type": "Flushed"}))
+            elif kind == "Speak" and "probe" in msg:
+                pass
+
+    async def run():
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            tts = DeepgramTTS("key", "aura-2-thalia-en", 24000, probe=3)
+            tts.url = f"ws://127.0.0.1:{port}/v1/speak"
+            await tts.start()
+            assert len(tts.probe_ms) == 3 and tts.probe_ms == sorted(tts.probe_ms)
+            assert tts.probe_ms[0] < 60 and tts.probe_ms[-1] >= 100
+            # the kept connection still works for a normal reply
+            async def phrases():
+                yield "Hello there. "
+            audio = [b async for b in tts.synth(1, phrases())]
+            assert audio and tts.probe_ms[0] < 60
+            await tts.close()
+
+    asyncio.run(run())

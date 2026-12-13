@@ -216,6 +216,8 @@ All settings are environment variables; see `.env.example`.
 | `VISION_MAX_SIDE` | 320 | Pixel size per view sent to the model (768 for small text) |
 | `CHUNK_FIRST_MIN_WORDS` / `CHUNK_FIRST_MAX_WORDS` | 3 / 7 | First spoken phrase: clause boundary after MIN words, or cut after MAX words |
 | `VISION_VIEWS_BY_QUESTION` | false | Send only the current view unless the question is about a change or several things ("which two", "what changed"). Measured: no gain with Groq at 320 px, so off |
+| `CHUNK_FIRST_FLUSH_MS` | 0 (off) | Speak the first finished words if no phrase boundary arrives this long after the first token; for slow-writing models (to be measured) |
+| `TTS_PROBE_CONNECTIONS` | 0 (off) | Deepgram voice: open this many connections at session start, time a tiny test phrase on each, keep the fastest (to be measured) |
 | `SPECULATE_ON_INTERIM` | auto | Start the model on the transcript's first draft: on for a self-hosted model, off for hosted free tiers |
 | `LLM_WARMUP_QUESTIONS` | 3 | Self-hosted model only: rounds of real-shaped warm-up questions at startup |
 | `VISION_FRESH_WAIT_MS` | 120 | Wait for the frame requested when the user pauses |

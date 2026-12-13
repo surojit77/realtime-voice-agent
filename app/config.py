@@ -82,6 +82,9 @@ class Settings:
     # ---- TTS ---------------------------------------------------------------
     tts_sample_rate: int = field(default_factory=lambda: _int("TTS_SAMPLE_RATE", 24000))
     deepgram_tts_model: str = field(default_factory=lambda: _env("DEEPGRAM_TTS_MODEL", "aura-2-thalia-en"))
+    # Deepgram voice: at session start, open this many connections, time a tiny test phrase on
+    # each and keep the fastest (0 or 1 = a single connection). To be measured.
+    tts_probe_connections: int = field(default_factory=lambda: _int("TTS_PROBE_CONNECTIONS", 0))
     cartesia_model: str = field(default_factory=lambda: _env("CARTESIA_MODEL", "sonic-3"))
     cartesia_voice_id: str = field(
         default_factory=lambda: _env("CARTESIA_VOICE_ID", "a0e99841-438c-4a64-b679-ae501e7d6091")
@@ -135,6 +138,9 @@ class Settings:
     # First spoken phrase: cut at a clause boundary after at least MIN words, or after MAX words.
     chunk_first_min_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MIN_WORDS", 3))
     chunk_first_max_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MAX_WORDS", 7))
+    # Speak the first finished words if no phrase boundary arrives this long after the first token
+    # (0 = off). For slow-writing self-hosted models; to be measured.
+    chunk_first_flush_ms: int = field(default_factory=lambda: _int("CHUNK_FIRST_FLUSH_MS", 0))
     # Question-aware views: send one view (the current one) unless the question is about a change or
     # several things ("what changed", "which two"), then up to VISION_MAX_IMAGES views.
     vision_views_by_question: bool = field(default_factory=lambda: _bool("VISION_VIEWS_BY_QUESTION", False))

@@ -68,8 +68,10 @@ class DeepgramTTS(TTSBase):
 
     name = "deepgram-aura"
 
-    def __init__(self, api_key: str, model: str, sample_rate: int) -> None:
+    def __init__(self, api_key: str, model: str, sample_rate: int, probe: int = 0) -> None:
         super().__init__(sample_rate)
+        self.probe = probe  # >1: at session start, open this many connections and keep the fastest
+        self.probe_ms: list[int] = []
         self.url = (
             f"wss://api.deepgram.com/v1/speak?model={model}&encoding=linear16&sample_rate={sample_rate}"
         )
@@ -86,7 +88,52 @@ class DeepgramTTS(TTSBase):
         self._cleared.set()
 
     async def start(self) -> None:
+        if self.probe > 1:
+            try:
+                await self._probe_connect(self.probe)
+                return
+            except Exception as exc:  # noqa: BLE001 - fall back to a plain connection
+                print(f"[tts] deepgram probe failed ({exc!r}); using one connection")
         await self.ensure_connected()
+
+    async def _probe_connect(self, n: int) -> None:
+        """Open ``n`` connections at once, time a two-character test phrase on each and keep the
+        one that answers first. Deepgram's first audio was either about 48 or about 130 ms in the
+        13 December runs; this picks the fast one if the difference is per connection."""
+        import time
+        from websockets.asyncio.client import connect
+
+        async def one():
+            ws = await connect(self.url, additional_headers=self.headers, max_size=None)
+            try:
+                t0 = time.perf_counter()
+                await ws.send(json.dumps({"type": "Speak", "text": "Hi."}))
+                await ws.send(json.dumps({"type": "Flush"}))
+                first = None
+                async for msg in ws:  # read the test audio until Deepgram confirms the flush
+                    if isinstance(msg, bytes):
+                        if first is None:
+                            first = time.perf_counter() - t0
+                    elif json.loads(msg).get("type") == "Flushed":
+                        break
+                if first is None:
+                    raise RuntimeError("no test audio")
+                return first, ws
+            except BaseException:
+                await ws.close()
+                raise
+
+        results = await asyncio.gather(*(asyncio.wait_for(one(), 5.0) for _ in range(n)), return_exceptions=True)
+        ok = sorted((r for r in results if not isinstance(r, BaseException)), key=lambda r: r[0])
+        if not ok:
+            raise RuntimeError(f"all {n} probe connections failed: {results[0]!r}")
+        for _, extra in ok[1:]:
+            asyncio.create_task(extra.close())
+        self.probe_ms = [round(t * 1000) for t, _ in ok]
+        print(f"[tts] deepgram probe: test phrase first audio {self.probe_ms} ms; keeping the fastest")
+        async with self._lock:
+            self.ws = ok[0][1]
+            self._reader = asyncio.create_task(self._read(self.ws))
 
     async def ensure_connected(self) -> None:
         from websockets.asyncio.client import connect
@@ -350,5 +397,6 @@ def make_tts(cfg) -> TTSBase:
         return CartesiaTTS(cfg.cartesia_api_key, cfg.cartesia_model, cfg.cartesia_voice_id,
                            cfg.cartesia_version, cfg.tts_sample_rate)
     if kind == "deepgram":
-        return DeepgramTTS(cfg.deepgram_api_key, cfg.deepgram_tts_model, cfg.tts_sample_rate)
+        return DeepgramTTS(cfg.deepgram_api_key, cfg.deepgram_tts_model, cfg.tts_sample_rate,
+                           probe=cfg.tts_probe_connections)
     return MockTTS(cfg.tts_sample_rate)
