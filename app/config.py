@@ -106,7 +106,11 @@ class Settings:
     pipeline: str = field(default_factory=lambda: _env("PIPELINE", "stream"))
     rtc_ice_servers: str = field(default_factory=lambda: _env("RTC_ICE_SERVERS", ""))
     allowed_origins: str = field(default_factory=lambda: _env("ALLOWED_ORIGINS", ""))
-    speculate_on_interim: bool = field(default_factory=lambda: _bool("SPECULATE_ON_INTERIM", False))
+    # Start the model on the transcript's first draft (checked against the final one before any
+    # audio plays). "auto": on for a self-hosted model, where a discarded attempt costs nothing
+    # (measured -142 ms median on a Kaggle T4); off for hosted free tiers, where it spends quota.
+    speculate_on_interim_mode: str = field(default_factory=lambda: _env("SPECULATE_ON_INTERIM", "auto").lower())
+    speculate_on_interim: bool = False  # resolved in __post_init__
     barge_in_enabled: bool = field(default_factory=lambda: _bool("BARGE_IN", True))
     # Two-stage barge-in: pause the agent's voice on the first likely-speech frame, cancel once confirmed
     barge_pause_threshold: float = field(default_factory=lambda: _float("BARGE_PAUSE_THRESHOLD", 0.25))
@@ -199,6 +203,13 @@ class Settings:
         if kind == "local":
             return f"local:{self.local_llm_model}"
         return kind
+
+    def __post_init__(self) -> None:
+        mode = self.speculate_on_interim_mode
+        if mode == "auto":
+            self.speculate_on_interim = self.resolved_llm() == "local"
+        else:
+            self.speculate_on_interim = mode in {"1", "true", "yes", "on"}
 
     def resolved_tts(self) -> str:
         if self.tts_provider != "auto":

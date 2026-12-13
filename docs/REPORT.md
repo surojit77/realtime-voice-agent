@@ -311,9 +311,21 @@ The free T4 thus matched Groq (867 against 872 ms at comparable settings) withou
 
 Qwen3-VL-2B on the same Kaggle T4, behind the same tunnel, produced its first word in a median of about 236 ms with fresh pictures (135–336 ms), half of Groq's 458 ms. Its first full benchmark run had a median of 665 ms. Two runs straight after, with the model now warm, came in at 532 and 537 ms, every answer correct ([raw results](results/codespaces-kaggle-t4-qwen3vl2b-320px/), [warm runs](results/codespaces-kaggle-2b-first-phrase/)).
 
-The roughly 130 ms difference is most likely warm-up. vLLM compiles GPU kernels the first time it meets a new input shape; its log on Kaggle warned about this during inference. Repeating the same picture, as the notebook's quick test does, does not warm up the shapes of real turns. The agent now sends a few warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`, default 3 rounds), using random pictures in the same sizes a turn sends (one view and a two-view tile) and prompts of a few lengths. A fresh agent start with this warm-up gave a median of 517 ms (3 of 8 answers under 500 ms; [raw results](results/codespaces-kaggle-2b-warm-restart/)). The model server on Kaggle was still warm from the earlier runs, so that run confirms the warm figure but does not isolate the warm-up's own effect; that needs a freshly started model server.
+The roughly 130 ms difference first looked like warm-up: vLLM compiles GPU kernels the first time it meets a new input shape, and its log on Kaggle warned about this. The agent now sends a few warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`, default 3 rounds), using random pictures in the sizes a turn sends. A later test did not support warm-up as the main cause. On a freshly started Kaggle session, a run straight after the agent's warm-up had a median of 696 ms ([raw results](results/kaggle-2b-tuning/fresh-start/)). That whole session then stayed 150–250 ms slower than the earlier one, however many requests it served. The more likely explanation is variation between Kaggle machines and tunnel routes. Single runs from different sessions are therefore not comparable within about ±150 ms. Settings are compared side by side within one session (below).
 
 The first spoken phrase was compared at "after 4 words" against the default "after 8 words" (`chunk_first_max_words=3,7`): 537 against 532 ms, so no gain. Once warm, the 2B model writes words fast enough that the phrase is complete within a few tens of milliseconds.
+
+### Tuning comparisons (self-hosted Qwen3-VL-2B, one Kaggle session)
+
+Each setting was compared side by side, 2 runs per value, 14 graded answers each, all correct ([raw results](results/kaggle-2b-tuning/)).
+
+| Setting | A | B | Median change | Decision |
+| --- | --- | --- | --- | --- |
+| Start on the transcript's first draft (`speculate_on_interim`) | off: 847 ms (p90 974) | on: 705 ms (p90 774) | −142 ms | On for self-hosted models (`SPECULATE_ON_INTERIM=auto`). The model starts before the final transcript, and the answer is used only if the final transcript matches; a discarded attempt costs nothing on your own GPU. The "on" runs came second, while the session was getting slower, so the gain is not an ordering effect. Off for Groq, where a discarded attempt spends free quota; not yet measured there |
+| Picture size (`vision_max_side`) | 256 px: 764 ms | 320 px: 798 ms | −34 ms | Kept 320 px. A small gain, and 256 px risks small text on real webcams |
+| End-of-speech silence (`eou_silence_ms`) | 160 ms: 800 ms | 220 ms: 829 ms | −29 ms | Kept 220 ms, so slower speakers are not cut off mid-sentence |
+| One view for simple questions (`vision_views_by_question`) | off: 708 ms | on: 777 ms | no gain | Off |
+| History kept (`llm_history_turns`) | 2: 822 ms | 8: 837 ms | no real difference | Kept 8 |
 
 ### Decision and remaining gap
 

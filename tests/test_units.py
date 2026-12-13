@@ -382,3 +382,9 @@ def test_local_model_warms_up_with_real_shaped_images():
     llm.client = Stub()
     asyncio.run(llm.warmup())
     assert len(calls) == 4 and all(c["max_tokens"] == 2 for c in calls)  # 2 rounds x 2 shapes
+
+
+def test_interim_speculation_auto_follows_provider():
+    assert Settings(local_llm_url="http://127.0.0.1:8001/v1", llm_api_key="", gemini_api_key="").speculate_on_interim
+    assert not Settings(local_llm_url="", llm_api_key="gsk_x", gemini_api_key="", llm_provider="groq").speculate_on_interim
+    assert Settings(local_llm_url="", llm_api_key="gsk_x", llm_provider="groq", speculate_on_interim_mode="true").speculate_on_interim
