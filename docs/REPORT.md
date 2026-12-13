@@ -327,6 +327,10 @@ Each setting was compared side by side, 2 runs per value, 14 graded answers each
 | One view for simple questions (`vision_views_by_question`) | off: 708 ms | on: 777 ms | no gain | Off |
 | History kept (`llm_history_turns`) | 2: 822 ms | 8: 837 ms | no real difference | Kept 8 |
 
+Two follow-up runs the same night:
+- **Groq with first-draft speculation:** without it, the median was 821 ms (14/14). With it, every second or third question hit Groq's free per-minute token limit, because each discarded attempt is a full request. The answers that got through took 678–1,447 ms, and the daily quota then ran out mid-run (the run was stopped, so it has no saved summary). Speculation therefore stays off for hosted free tiers, which the `auto` setting already does.
+- **Full self-hosted run with speculation on:** median 860 ms, p95 1,101 ms, 14/14 correct, cancel 32.2–32.7 ms ([raw results](results/kaggle-2b-tuning/full-run-speculation-on/)). The same setting measured 705 ms an hour earlier in the same session. The session as a whole slowed down over the night, so this run is not used as a headline figure.
+
 ### Decision and remaining gap
 
 The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice; they work for anyone with free API keys and no GPU. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The fastest measured setup is the self-hosted Qwen3-VL-2B (median 532 ms, warm), which needs a GPU and stays an option.
