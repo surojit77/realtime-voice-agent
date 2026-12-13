@@ -398,6 +398,13 @@ async def bench(args) -> None:
                 if variant and sc.barge_in:
                     continue  # comparisons only need the question-answer scenarios
                 r = await client.run(sc)
+                if r.get("error") == "provider rate limit" and args.retry_rate_limited:
+                    # A free-tier per-minute limit, not a pipeline result: let the window refill and ask
+                    # the same question again, so no scenario is left without a result.
+                    print(f"   retrying {sid} once after {args.retry_rate_limited:.0f}s")
+                    await asyncio.sleep(args.retry_rate_limited)
+                    r = await client.run(sc)
+                    r["retried_after_rate_limit"] = True
                 r["run"] = run
                 results.append(r)
                 print(f"[{strat or 'bench'} run {run}] {sid:14s} ttfab={r.get('ttfab_ms')} "
@@ -430,6 +437,8 @@ def main() -> None:
     ap.add_argument("--compare-pipeline", default="", help="e.g. stream,sequential")
     ap.add_argument("--compare-turn", default="", help="turn detection, e.g. vad,flux")
     ap.add_argument("--compare-llm", default="", help="model provider, e.g. groq,gemini,race")
+    ap.add_argument("--retry-rate-limited", type=float, default=30.0,
+                    help="seconds to wait before asking a rate-limited question once more (0 = don't retry)")
     ap.add_argument("--compare-config", default="", help="any session setting, e.g. speculate_on_interim=false,true")
     ap.add_argument("--gap", type=float, default=0.8, help="seconds of silence between scenarios")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "results"))
