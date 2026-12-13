@@ -4,12 +4,48 @@ A streaming voice assistant that **sees through your webcam and talks back**. Mi
 
 Built for the Topcoder challenge *Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming)*. The full technical report is in [`docs/REPORT.md`](docs/REPORT.md).
 
-## Results (live services, 11 December 2026)
+## Results (live services, 13 December 2026)
 
-Measured end to end with the benchmark client in this repo, from a MacBook Air in Kolkata, using free-tier accounts ([raw summary](docs/results/live-2026-12-11/summary_main.md)).
+Measured end to end with the benchmark client in this repo, using free-tier accounts. The server and the
+benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all four services
+([raw results](docs/results/)). The browser in India adds one India–US round trip to every figure.
 
-| Requirement | Target | Measured | Met |
+| Requirement | Target | Measured (best configuration) | Met |
 |---|---|---|---|
+| Time to first audio byte (TTFAB) | < 500 ms | median **749 ms**, p95 991 ms, fastest 602 ms (n = 12) | No |
+| Barge-in: voice paused | < 150 ms | **0.7–2.5 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 8) | Yes |
+| Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 8) | Yes |
+| Visual-verbal accuracy | correct answers | **100%** in every run on 13 December (12/12 in the best configuration; 53/53 over five runs) on synthetic test scenes | Yes |
+| Frame filtering | save compute, keep information | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail proxy) | Yes |
+| Images sent to the model | fewer tokens | 1 tiled image per question, 90% fewer than sending every frame | Yes |
+| VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.94; 9 / 9 utterances | Yes |
+
+**Best configuration:** Groq `qwen/qwen3.8-27b`, views downscaled to 320 px, at most 2 views per question
+(now the defaults). Where the time goes (median per turn): speech-to-text finishing about 113 ms,
+**vision model first token about 450 ms**, first phrase about 40 ms, voice first audio about 145 ms. Even an
+instant model would leave about 300 ms, so under 500 ms needs a vision model that answers an image
+question in under about 200 ms.
+
+How each change moved the median:
+
+| Setup | Median TTFAB | Accuracy |
+|---|---|---|
+| Laptop in Kolkata, Groq, 768 px / 3 views (11 Dec) | 991 ms | 13/13 |
+| Codespace in US East, Groq, 768 px / 3 views | 872 ms | 13/13 |
+| **Codespace in US East, Groq, 320 px / 2 views** | **749 ms** | **12/12** |
+| Codespace + self-hosted Qwen3-VL-4B on a Kaggle T4 GPU, 768 px | 1,377 ms | 14/14 |
+| same, 448 px | 1,049 ms | 7/7 |
+| same, 320 px / 2 views | 867 ms | 7/7 |
+
+- **Moving the server to the US** cut speech-to-text finishing from about 343 ms to about 113 ms. Network trips to the services fell from hundreds of milliseconds to 4–6 ms.
+- **Smaller pictures** cut the vision model's work with no loss of accuracy on the test scenes. For small text on a real webcam, raise `VISION_MAX_SIDE`.
+- **A self-hosted model** (no rate limits) on Kaggle's free T4 GPU matched Groq at 867 ms. The T4 needs several hundred milliseconds to read each new image; a test that reuses the same image measured a misleading 95–136 ms because vLLM caches processed images. A faster GPU (A10G, L4) is the most likely way under 500 ms. See [docs/REPORT.md](docs/REPORT.md) section 12.
+
+Earlier history (11–12 December, from India): median 991 ms and 970 ms; Deepgram Flux turn detection
+1,091 ms (VAD stays the default); Gemini 1.1 s to first token, used only as a fallback in the provider race;
+two-stage barge-in and a fix to the benchmark's test clips. Details are in the report, sections 10–11.
+
+---|---|---|---|
 | Time to first audio byte (TTFAB) | < 500 ms | median **991 ms**, p95 1,190 ms (n = 14) | No |
 | Barge-in, from the first sound of the interruption | < 150 ms | **258 ms** (n = 3; V3 rule, before the two-stage barge-in below) | No |
 | Barge-in, from the frame where speech was detected | < 150 ms | 66 ms (n = 3); 63 to 73 ms in the browser | Yes |
@@ -187,8 +223,10 @@ All settings are environment variables; see `.env.example`.
 | `VAD_START_FRAMES` | 3 | 32 ms frames of speech needed to start a turn |
 | `BARGE_PAUSE_THRESHOLD` / `BARGE_CONFIRM_FRAMES` / `BARGE_PAUSE_MAX_MS` | 0.25 / 2 / 300 | Barge-in: VAD level that pauses the voice, frames that confirm, how long a pause waits before resuming |
 | `VISION_STRATEGY` | adaptive | `adaptive`, `latest` or `uniform` frame selection |
-| `VISION_MAX_IMAGES` / `VISION_TILE` | 3 / true | Views per question, tiled into one image |
-| `VISION_MAX_SIDE` | 768 | Pixel size per view sent to the model |
+| `VISION_MAX_IMAGES` / `VISION_TILE` | 2 / true | Views per question, tiled into one image |
+| `VISION_MAX_SIDE` | 320 | Pixel size per view sent to the model (768 for small text) |
+| `VISION_FRESH_WAIT_MS` | 120 | Wait for the frame requested when the user pauses |
+| `LOCAL_LLM_URL` / `LOCAL_LLM_MODEL` / `LOCAL_LLM_API_KEY` | (empty) | Self-hosted OpenAI-compatible vision model (vLLM); used automatically when set |
 | `VISION_CHANGE_THRESHOLD` | 0.015 | Keyframe sensitivity (raise for noisy webcams) |
 | `VISION_DEBUG_DIR` | (empty) | Save the exact image the model saw on each turn |
 | `ALLOWED_ORIGINS` | (empty) | Extra browser origins allowed to connect; localhost is always allowed |
@@ -224,11 +262,12 @@ docs/                     report, demo script, measured results
 
 ## 6. Limitations
 
-- **Latency target.** Not met with these cloud services from India on free tiers (median 991 ms). See the report for the breakdown and options.
+- **Latency target.** Not met on free tiers: best median 749 ms with the server in US East (991 ms from India). The vision model's first token is the largest stage. See the report for the breakdown and options.
 - **WebRTC measurements.** In WebRTC mode the page shows the server's latency figures: audio over RTP carries no frame sequence numbers, so the client-clock TTFAB is measured in WebSocket mode only.
-- **Free tiers.** Groq's free tier has per-minute and per-day token limits; a full benchmark can use up the daily quota. Gemini's free tier was slow and uneven from India.
+- **Free tiers.** Groq's free tier has per-minute and per-day token limits; a full benchmark can use up the daily quota. Gemini's free tier was slow and uneven.
 - **End of turn.** A fixed 220 ms pause can cut off a speaker who pauses mid-sentence.
 - **Visual memory.** Earlier images are not kept in conversation history, only what the agent said about them.
-- **Deployment.** This is a localhost demo: no user authentication or TLS. Do not expose it to the internet.
+- **Deployment.** No user authentication of its own. Run it on localhost, or behind a private tunnel or Codespaces port forwarding (private to your GitHub account); do not expose it publicly.
+- **Test scenes.** Accuracy is measured on synthetic scenes with large shapes and text, a small sample. Real webcam scenes may need larger pictures.
 
 **Privacy:** in live mode, microphone audio goes to Deepgram, selected frames and text to Groq, and reply text to Cartesia. Nothing is stored except per-turn timing metrics and transcripts in `logs/turns.jsonl`.

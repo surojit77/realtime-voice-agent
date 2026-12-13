@@ -1,23 +1,27 @@
 # Real-time multimodal voice agent: technical report
 
-Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming). Report date: 11 December 2026.
+Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming). Report date: 13 December 2026 (first version 11 December; sections 10–12 add later experiments).
 
 ## 1. Summary
 
-The agent streams webcam video and microphone audio over WebSockets, answers questions about what the camera sees in spoken replies, and stops within 66 ms of detected speech when interrupted. In a benchmark against real cloud services (MacBook Air in Kolkata, free-tier API accounts) it answered all 13 graded visual and memory questions correctly. Its median time to first audio byte (TTFAB) was 991 ms, about twice the 500 ms target. The three external AI services account for 984 of the 986 ms mean; the pipeline's own work adds about 2 ms.
+The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, it pauses its voice within about 2 ms of the first frame of their speech and cancels generation within about 34 ms.
+
+The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly (100% in all five runs that day). The best configuration reached a median time to first audio byte (TTFAB) of 749 ms (p95 991 ms, fastest 602 ms). That is still about 250 ms above the 500 ms target. The largest stage is the vision model's first token, about 450 ms with Groq; section 12 measures how hosting, picture size and a self-hosted model change it.
 
 | Requirement | Target | Measured | Met |
 | --- | --- | --- | --- |
-| Time to first audio byte (TTFAB) | < 500 ms | median 991 ms, p95 1,190 ms (n = 14) | No |
-| Barge-in, from the first sound of the interruption | < 150 ms | 258 ms (n = 3) | No |
-| Barge-in, from the frame where speech was detected | < 150 ms | 66 ms (benchmark, n = 3); 63 to 73 ms (live browser) | Yes |
-| Server cancel of generation + synthesis | as fast as possible | 0.3 ms (n = 1) | Yes |
-| Visual-verbal accuracy | correct answers | 13 / 13 on synthetic test scenes (small sample) | Yes |
+| TTFAB | < 500 ms | median 749 ms, p95 991 ms (n = 12; US East, Groq, 320 px / 2 views). From India on 11 December: 991 ms | No |
+| Barge-in: voice paused | < 150 ms | 0.7–2.5 ms after the first frame of the interrupting speech (n = 8); about 35 ms after its first sound, counting the 32 ms frame | Yes |
+| Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 8); about 65 ms after the first sound | Yes |
+| Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
+| Visual-verbal accuracy | correct answers | 100% in every 13 December run (53 graded answers over five runs) on synthetic test scenes | Yes |
 | Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
-| Images sent to the model | fewer tokens | 1 image per turn, 90% fewer than sending every frame | Yes |
+| Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
 
-Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, Groq `qwen/qwen3.8-27b` vision-language model (reasoning off), Cartesia Sonic streaming TTS. Python asyncio + FastAPI server; browser client with AudioWorklets.
+Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, Groq `qwen/qwen3.8-27b` vision-language model (reasoning off; Gemini as a fallback in a provider race; optional self-hosted Qwen3-VL via vLLM), Cartesia Sonic streaming TTS. Python asyncio + FastAPI server; browser client with AudioWorklets.
+
+Sections 4–9 describe the first live benchmark (11 December, laptop in Kolkata). Sections 10–12 cover what changed since.
 
 ## 2. System architecture
 
@@ -241,10 +245,68 @@ An external review raised that the user-facing barge-in figure (258 ms from the 
 | Bounded camera queue | Camera frames use a 4-frame queue that drops the oldest; the audio loop warns when it falls more than 320 ms behind | Unit test |
 | Reproducibility | `requirements.lock` pins exact versions (Docker uses it); `--compare-config` benchmarks any session setting, e.g. interim speculation | Fresh install and 22 tests |
 
-The live barge-in figure must be re-measured with `python -m bench.run_benchmark --runs 3 --gap 20 --scenarios barge_in`; the result replaces the 258 ms figure in section 1.
+The live barge-in figures were re-measured with the corrected clips (section 12): pause 0.7–2.5 ms and cancel 31.5–34.4 ms after the first frame of the interrupting speech.
 
 ### Benchmark measurement fix (12 December 2026)
 
 The first live V4 barge-in run (n = 3) measured the voice pausing 194 ms and generation being cancelled 258 ms after the first frame of the interrupting clip. Frame-by-frame analysis of that clip showed that its first 200 ms were near-silence after a click (−50 to −60 dBFS, zero-crossing rate about 0, Silero probability 0.01); the voice begins at 200 ms. The old fixed −45 dBFS trim kept the click and everything after it. Measured from the real voice onset, the pause comes about 0 to 10 ms and the cancellation about 60 ms after the user starts speaking.
 
-The clips are now trimmed to the real voice onset and end: windows within 30 dB of the clip's loudest 10 ms window, for at least 30 ms, with a 10 ms margin. The same fix removes about 40 ms of fade at the end of clips, so earlier TTFAB figures, which were measured from the last frame of the clip, may be up to about 40 ms optimistic. The benchmark also now ignores interruptions that fire before the test speech, which explains one implausible 6 ms reading. All live figures in this report should be re-measured with the corrected clips.
+The clips are now trimmed to the real voice onset and end: windows within 30 dB of the clip's loudest 10 ms window, for at least 30 ms, with a 10 ms margin. The same fix removes about 40 ms of fade at the end of clips, so earlier TTFAB figures, which were measured from the last frame of the clip, may be up to about 40 ms optimistic. The benchmark also now ignores interruptions that fire before the test speech, which explains one implausible 6 ms reading. All figures in section 12 use the corrected clips.
+
+## 12. Hosting, picture size and a self-hosted model (13 December 2026)
+
+All runs on 13 December used the corrected test clips. The server and the benchmark client ran in a GitHub Codespace (2 cores) in US East. Measured round trip from the codespace: Groq 3.7 ms, Gemini 4.0 ms, Deepgram 4.6 ms, Cartesia 5.5 ms. Raw results are in [`docs/results/`](results/).
+
+### Changes before these runs
+
+| Change | Why |
+| --- | --- |
+| Fresh frame on demand | At the user's pause the server asks the client for a frame immediately (`capture_now`), then waits up to 120 ms for it (`VISION_FRESH_WAIT_MS`). Without this, the fast US setup sometimes answered before the newest view arrived ("green square" when a triangle was showing). The frame arrived in time on every measured turn |
+| Questions about earlier views | When a question refers to the past ("a moment ago", "earlier", "did I show"), the model is told to answer from the conversation. The small self-hosted model otherwise answered "I don't see any number in the current view"; with the hint, `memory_recall` was correct 3 of 3 times, then in every later run |
+| Self-hosted model option | `LOCAL_LLM_URL` points the agent at any OpenAI-compatible server, for example vLLM. `deploy/kaggle/rtva_vision_server.ipynb` runs Qwen3-VL-4B on Kaggle's free T4 GPU behind a temporary HTTPS tunnel with an API key |
+| Measurement guard | Cancel readings faster than one 32 ms audio frame after the interrupting speech began (seen twice, 3.5 and 4.3 ms) cannot come from that speech. They are kept in the raw results, marked as suspect, and left out of the statistics |
+
+### Results
+
+| Setup | Median TTFAB | p95 | n | Accuracy |
+| --- | --- | --- | --- | --- |
+| Laptop in Kolkata, Groq, 768 px / 3 views (11 Dec, section 5) | 991 ms | 1,190 ms | 14 | 13/13 |
+| Codespace US East, Groq, 768 px / 3 views | 872 ms | 1,059 ms | 15 | 13/13 |
+| **Codespace US East, Groq, 320 px / 2 views** | **749 ms** | **991 ms** | **12** | **12/12** |
+| Codespace + Qwen3-VL-4B on Kaggle T4, 768 px / 3 views | 1,377 ms | 1,747 ms | 16 | 14/14 |
+| same, 448 px / 3 views | 1,049 ms | 1,244 ms | 8 | 7/7 |
+| same, 320 px / 2 views | 867 ms | 1,159 ms | 8 | 7/7 |
+
+Rate-limited turns are excluded rather than counted as slow (1 of 16 and 4 of 16 in the two Groq runs).
+
+### Where the time goes (US East, Groq)
+
+| Stage | 768 px / 3 views (median) | 320 px / 2 views (median) |
+| --- | --- | --- |
+| Speech-to-text finishing (Deepgram) | 113 ms | 113 ms |
+| Vision model first token (Groq) | 530 ms (400–840) | 450 ms (304–722) |
+| First phrase complete | about 40 ms | about 40 ms |
+| Voice first audio (Cartesia) | 145 ms | 145 ms |
+
+From Kolkata, speech-to-text finishing took 343 ms; in US East it takes about 113 ms. Cartesia's first audio stayed at 120–160 ms in both places, so that is the service's own synthesis time. With Groq, the vision model's first token is now about 60% of the total.
+
+### The self-hosted model
+
+The Kaggle notebook's quick test and `check_providers` reported a first token in 95 ms on the GPU, and 136 ms from the codespace through the tunnel. Those tests send the same picture every time, and vLLM caches processed images (its log showed a 75% multimodal cache hit rate). In the benchmark every turn brings new camera views, so the T4 must encode each image and process about 500–950 prompt tokens. That took several hundred milliseconds, and the more pixels, the longer. Shrinking views from 768 to 320 px cut the median from 1,377 to 867 ms with no loss of accuracy.
+
+The free T4 thus matched Groq (867 against 872 ms at comparable settings) without any rate limits. It could not beat Groq's 749 ms at 320 px. Two operational lessons from the notebook:
+- Cloudflare's free tunnels sometimes refuse new tunnels (HTTP 429) or answer 502 for the first seconds. The notebook retries and falls back to localhost.run.
+- An interrupt in the notebook kills child processes, so the model server now runs in its own session.
+
+### Decision and remaining gap
+
+The defaults are now Groq with 320 px views and at most 2 views per question. The self-hosted model stays an option for demos and load without rate limits.
+
+Speech-to-text, the first phrase and the voice add up to about 300 ms, so under 500 ms needs a vision model that returns its first token for a new image question in under about 200 ms. Options, in order of expected gain:
+1. A faster GPU for the self-hosted model (A10G, L4 or better). The model's own compute, not the network, is the bottleneck on the T4.
+2. A paid low-latency tier of a hosted vision model.
+3. A voice service with a faster first audio (Cartesia takes about 145 ms).
+
+None of these was tested here, because they need paid resources.
+
+Limitations of these runs: small samples (8 to 16 turns), synthetic scenes with large shapes and text, and a benchmark client next to the server. A user in India adds one round trip between the browser and the server, which was not measured separately.

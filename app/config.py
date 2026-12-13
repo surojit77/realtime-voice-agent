@@ -115,10 +115,10 @@ class Settings:
     # ---- Vision ------------------------------------------------------------
     vision_enabled: bool = field(default_factory=lambda: _bool("VISION_ENABLED", True))
     vision_strategy: str = field(default_factory=lambda: _env("VISION_STRATEGY", "adaptive"))  # adaptive|latest|uniform
-    vision_max_images: int = field(default_factory=lambda: _int("VISION_MAX_IMAGES", 3))
+    vision_max_images: int = field(default_factory=lambda: _int("VISION_MAX_IMAGES", 2))
     vision_debug_dir: str = field(default_factory=lambda: _env("VISION_DEBUG_DIR", ""))
     vision_tile: bool = field(default_factory=lambda: _bool("VISION_TILE", True))
-    vision_max_side: int = field(default_factory=lambda: _int("VISION_MAX_SIDE", 768))
+    vision_max_side: int = field(default_factory=lambda: _int("VISION_MAX_SIDE", 320))
     vision_jpeg_quality: int = field(default_factory=lambda: _int("VISION_JPEG_QUALITY", 70))
     vision_change_threshold: float = field(default_factory=lambda: _float("VISION_CHANGE_THRESHOLD", 0.015))
     vision_keyframe_refresh_s: float = field(default_factory=lambda: _float("VISION_KEYFRAME_REFRESH_S", 4.0))
