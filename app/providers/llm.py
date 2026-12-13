@@ -100,11 +100,36 @@ class OpenAICompatLLM(LLMBase):
         )
 
     async def warmup(self) -> None:
-        """Open the TLS connection early (cheap models list call)."""
+        """Open the TLS connection early (cheap models list call). For a self-hosted model, also
+        send a few real-shaped questions: vLLM compiles GPU kernels for each new input shape the
+        first time it sees it, which measured about 130 ms extra per turn on a T4 until warm."""
         try:
             await self.client.models.list()
         except Exception as exc:
             print(f"[llm] {self.name} warmup failed: {exc!r}")
+            return
+        if self.ep.name == "local" and self.cfg.llm_warmup_questions > 0:
+            await self._warm_shapes(self.cfg.llm_warmup_questions)
+
+    async def _warm_shapes(self, rounds: int) -> None:
+        import time as _time
+        from ..vision.frame_buffer import warmup_images
+
+        t0, n = _time.perf_counter(), 0
+        history = [{"role": "user", "content": "What is this?"},
+                   {"role": "assistant", "content": "That is a small red square on a white card."}]
+        for r in range(rounds):
+            for url in warmup_images(self.cfg, seed=r):
+                msgs = [{"role": "system", "content": self.cfg.system_prompt}] + history * (r % 3) + [
+                    {"role": "user", "content": [{"type": "text", "text": "What do you see? Answer briefly."},
+                                                 {"type": "image_url", "image_url": {"url": url}}]}]
+                try:
+                    await self.client.chat.completions.create(model=self.ep.model, messages=msgs, max_tokens=2)
+                    n += 1
+                except Exception as exc:  # noqa: BLE001 - warm-up is best effort
+                    print(f"[llm] {self.name} shape warm-up stopped: {exc!r}")
+                    return
+        print(f"[llm] {self.name} warmed up with {n} questions in {_time.perf_counter() - t0:.1f} s")
 
     async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
         self.last_usage = None

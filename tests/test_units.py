@@ -349,3 +349,36 @@ def test_race_closes_every_loser_even_on_a_tie_and_winner_on_cancel():
     during, after = asyncio.run(run())
     assert len(during) == 1
     assert after == ["one", "two"]
+
+
+def test_local_model_warms_up_with_real_shaped_images():
+    import asyncio, base64, io
+    from PIL import Image
+    from app.providers.llm import OpenAICompatLLM, endpoints
+    from app.vision.frame_buffer import warmup_images
+
+    cfg = Settings(local_llm_url="http://127.0.0.1:9/v1", llm_api_key="", gemini_api_key="",
+                   vision_max_side=320, vision_max_images=2, llm_warmup_questions=2)
+    urls = warmup_images(cfg)
+    sizes = [Image.open(io.BytesIO(base64.b64decode(u.split(",", 1)[1]))).size for u in urls]
+    assert sizes[0] == (320, 240) and sizes[1][0] > 600  # one view, then a 2-view tile
+    assert warmup_images(cfg, 0) != warmup_images(cfg, 1)  # fresh pixels each round
+
+    llm = OpenAICompatLLM(cfg, endpoints(cfg)["local"])
+    calls = []
+
+    class Stub:
+        class models:
+            @staticmethod
+            async def list():
+                return []
+
+        class chat:
+            class completions:
+                @staticmethod
+                async def create(**kw):
+                    calls.append(kw)
+
+    llm.client = Stub()
+    asyncio.run(llm.warmup())
+    assert len(calls) == 4 and all(c["max_tokens"] == 2 for c in calls)  # 2 rounds x 2 shapes

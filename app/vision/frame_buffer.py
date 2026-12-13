@@ -320,3 +320,19 @@ class FrameBuffer:
                     best_i, best_d = i, d
             chosen.append(best_i)
         return [cands[i] for i in sorted(chosen)]
+
+
+def warmup_images(cfg, seed: int = 0) -> list[str]:
+    """Images shaped like the ones a turn sends (one view, and tiles of 2..VISION_MAX_IMAGES views),
+    with random content so a model server's image cache can't skip the work."""
+    rng = np.random.default_rng(seed)
+    views = []
+    for _ in range(max(1, cfg.vision_max_images)):
+        arr = (rng.random((480, 640, 3)) * 255).astype("uint8")
+        buf = io.BytesIO()
+        Image.fromarray(arr).save(buf, "JPEG", quality=cfg.vision_jpeg_quality)
+        views.append(buf.getvalue())
+    urls = [encode_for_llm(views[0], cfg.vision_max_side, cfg.vision_jpeg_quality)]
+    for k in range(2, len(views) + 1):
+        urls.append(tile_for_llm(views[:k], cfg.vision_max_side, cfg.vision_jpeg_quality))
+    return urls

@@ -74,6 +74,8 @@ class Settings:
     local_llm_url: str = field(default_factory=lambda: _env("LOCAL_LLM_URL", ""))  # e.g. http://127.0.0.1:8001/v1
     local_llm_api_key: str = field(default_factory=lambda: _env("LOCAL_LLM_API_KEY", "local"))  # vLLM --api-key
     local_llm_model: str = field(default_factory=lambda: _env("LOCAL_LLM_MODEL", "Qwen/Qwen3-VL-4B-Instruct"))
+    # Self-hosted model only: rounds of real-shaped warm-up questions at startup (0 = off)
+    llm_warmup_questions: int = field(default_factory=lambda: _int("LLM_WARMUP_QUESTIONS", 3))
     llm_first_token_timeout_s: float = field(default_factory=lambda: _float("LLM_FIRST_TOKEN_TIMEOUT_S", 4.0))
     llm_include_usage: bool = field(default_factory=lambda: _bool("LLM_INCLUDE_USAGE", True))
 

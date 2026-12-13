@@ -12,7 +12,7 @@ benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all fou
 
 | Requirement | Target | Measured (best configuration) | Met |
 |---|---|---|---|
-| Time to first audio byte (TTFAB) | < 500 ms | median **755 ms**, p90 866 ms, p95 919 ms, fastest 697 ms (n = 16, every question answered) | No |
+| Time to first audio byte (TTFAB) | < 500 ms | default (Groq): median **755 ms**, p95 919 ms (n = 16). Fastest setup measured: self-hosted Qwen3-VL-2B on a free Kaggle T4, median **532 ms**, p95 562 ms, 9 of 28 answers under 500 ms | No (close) |
 | Barge-in: voice paused | < 150 ms | **0.7–3.8 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 10) | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 9; one impossible reading excluded) | Yes |
 | Visual-verbal accuracy | correct answers | **100%** of graded answers in every run on 13 December (14/14 in the default configuration) on synthetic test scenes | Yes |
@@ -37,9 +37,12 @@ How each change moved the median:
 | Codespace + self-hosted Qwen3-VL-4B on a Kaggle T4 GPU, 768 px | 1,377 ms | 14/14 |
 | same, 448 px | 1,049 ms | 7/7 |
 | same, 320 px / 2 views | 867 ms | 7/7 |
+| Codespace + self-hosted **Qwen3-VL-2B** on Kaggle T4, 320 px / 2 views, Deepgram voice, first run | 665 ms | 14/14 |
+| **same, model warmed up** (two runs, first phrase after 4 or 8 words) | **532–537 ms** (p95 562–639 ms, fastest 375 ms) | **28/28** |
 
 - **Moving the server to the US** cut speech-to-text finishing from about 343 ms to about 113 ms. Network trips to the services fell from hundreds of milliseconds to 4–6 ms.
 - **Deepgram's voice** starts in 128 ms against Cartesia's 145 ms; the medians match (755 vs 749 ms) and Deepgram's slow tail is shorter (p95 919 vs 991 ms). It uses the same key as speech-to-text, and Cartesia's free credits ran out during benchmarking, so it is now the default.
+- **A smaller self-hosted model** (Qwen3-VL-2B, free Kaggle T4) produced its first word in about 236 ms for fresh pictures, half of Groq's 458 ms. Once warm, the median was 532 ms, with 9 of 28 answers under 500 ms and every answer correct. The first run was about 130 ms slower: vLLM compiles GPU code the first time it meets each new input shape. The agent now sends a few real-shaped warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`). The length of the first spoken phrase made no difference (537 vs 532 ms).
 - **Smaller pictures** cut the vision model's work with no loss of accuracy on the test scenes. For small text on a real webcam, raise `VISION_MAX_SIDE`.
 - **A self-hosted model** (no rate limits) on Kaggle's free T4 GPU matched Groq at 867 ms. The T4 needs several hundred milliseconds to read each new image; a test that reuses the same image measured a misleading 95–136 ms because vLLM caches processed images. A faster GPU (A10G, L4) is the most likely way under 500 ms. See [docs/REPORT.md](docs/REPORT.md) section 12.
 
@@ -199,6 +202,7 @@ All settings are environment variables; see `.env.example`.
 | `VISION_MAX_SIDE` | 320 | Pixel size per view sent to the model (768 for small text) |
 | `CHUNK_FIRST_MIN_WORDS` / `CHUNK_FIRST_MAX_WORDS` | 3 / 7 | First spoken phrase: clause boundary after MIN words, or cut after MAX words |
 | `VISION_VIEWS_BY_QUESTION` | false | Send only the current view unless the question is about a change or several things ("which two", "what changed"). Measured: no gain with Groq at 320 px, so off |
+| `LLM_WARMUP_QUESTIONS` | 3 | Self-hosted model only: rounds of real-shaped warm-up questions at startup |
 | `VISION_FRESH_WAIT_MS` | 120 | Wait for the frame requested when the user pauses |
 | `LOCAL_LLM_URL` / `LOCAL_LLM_MODEL` / `LOCAL_LLM_API_KEY` | (empty) | Self-hosted OpenAI-compatible vision model (vLLM); used automatically when set |
 | `VISION_CHANGE_THRESHOLD` | 0.015 | Keyframe sensitivity (raise for noisy webcams) |

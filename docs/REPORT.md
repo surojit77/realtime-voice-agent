@@ -6,11 +6,11 @@ Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech
 
 The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, it pauses its voice within about 2 ms of the first frame of their speech and cancels generation within about 34 ms.
 
-The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly in every run that day. The default configuration (Groq, 320 px views, Deepgram voice) reached a median time to first audio byte (TTFAB) of 755 ms (p90 866 ms, p95 919 ms, fastest 697 ms) in a complete run with every question answered. That is still about 255 ms above the 500 ms target. The largest stage is the vision model's first token, about 458 ms with Groq; section 12 measures how hosting, picture size, the voice service and a self-hosted model change it.
+The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly in every run that day. The default configuration (Groq, 320 px views, Deepgram voice) reached a median time to first audio byte (TTFAB) of 755 ms (p90 866 ms, p95 919 ms, fastest 697 ms) in a complete run with every question answered. That is still about 255 ms above the 500 ms target. The fastest setup measured, a self-hosted Qwen3-VL-2B on a free Kaggle T4 GPU, reached a median of 532 ms (p95 562 ms) once warmed up, with 9 of 28 answers under 500 ms and all correct. The largest stage is the vision model's first token, about 458 ms with Groq and about 236 ms for the self-hosted 2B model; section 12 measures how hosting, picture size, the voice service and a self-hosted model change it.
 
 | Requirement | Target | Measured | Met |
 | --- | --- | --- | --- |
-| TTFAB | < 500 ms | median 755 ms, p95 919 ms (n = 16, complete run; US East, Groq, 320 px / 2 views, Deepgram voice). From India on 11 December: 991 ms | No |
+| TTFAB | < 500 ms | default: median 755 ms, p95 919 ms (n = 16, complete run; US East, Groq, 320 px / 2 views, Deepgram voice). Fastest setup: self-hosted Qwen3-VL-2B on a Kaggle T4, median 532 ms, p95 562 ms (n = 14), 9 of 28 answers under 500 ms. From India on 11 December: 991 ms | No (close) |
 | Barge-in: voice paused | < 150 ms | 0.7–3.8 ms after the first frame of the interrupting speech (n = 10); about 35 ms after its first sound, counting the 32 ms frame | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 9; one impossible reading excluded); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
@@ -278,6 +278,9 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | Codespace US East, Groq, 768 px / 3 views | 872 ms | 1,059 ms | 15 | 13/13 |
 | Codespace US East, Groq, 320 px / 2 views, Cartesia voice | 749 ms | 991 ms | 12 | 11/11 |
 | **same, Deepgram Aura voice (default)** | **755 ms** | **919 ms** | **16** | **14/14** |
+| Codespace + Qwen3-VL-2B on Kaggle T4, 320 px / 2 views, Deepgram voice, first run | 665 ms | 746 ms | 16 | 14/14 |
+| same, warmed up, first phrase after 8 words | 532 ms | 562 ms | 14 | 14/14 |
+| same, warmed up, first phrase after 4 words | 537 ms | 639 ms | 14 | 14/14 |
 | Codespace + Qwen3-VL-4B on Kaggle T4, 768 px / 3 views | 1,377 ms | 1,747 ms | 16 | 14/14 |
 | same, 448 px / 3 views | 1,049 ms | 1,244 ms | 8 | 7/7 |
 | same, 320 px / 2 views | 867 ms | 1,159 ms | 8 | 7/7 |
@@ -303,9 +306,17 @@ The free T4 thus matched Groq (867 against 872 ms at comparable settings) withou
 - Cloudflare's free tunnels sometimes refuse new tunnels (HTTP 429) or answer 502 for the first seconds. The notebook retries and falls back to localhost.run.
 - An interrupt in the notebook kills child processes, so the model server now runs in its own session.
 
+### The smaller self-hosted model and warm-up
+
+Qwen3-VL-2B on the same Kaggle T4, behind the same tunnel, produced its first word in a median of about 236 ms with fresh pictures (135–336 ms), half of Groq's 458 ms. Its first full benchmark run had a median of 665 ms. Two runs straight after, with the model now warm, came in at 532 and 537 ms, every answer correct ([raw results](results/codespaces-kaggle-t4-qwen3vl2b-320px/), [warm runs](results/codespaces-kaggle-2b-first-phrase/)).
+
+The roughly 130 ms difference is most likely warm-up. vLLM compiles GPU kernels the first time it meets a new input shape; its log on Kaggle warned about this during inference. Repeating the same picture, as the notebook's quick test does, does not warm up the shapes of real turns. The agent now sends a few warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`, default 3 rounds), using random pictures in the same sizes a turn sends (one view and a two-view tile) and prompts of a few lengths. This is not yet measured live.
+
+The first spoken phrase was compared at "after 4 words" against the default "after 8 words" (`chunk_first_max_words=3,7`): 537 against 532 ms, so no gain. Once warm, the 2B model writes words fast enough that the phrase is complete within a few tens of milliseconds.
+
 ### Decision and remaining gap
 
-The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The self-hosted model stays an option for demos and load without rate limits.
+The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice; they work for anyone with free API keys and no GPU. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The fastest measured setup is the self-hosted Qwen3-VL-2B (median 532 ms, warm), which needs a GPU and stays an option.
 
 Speech-to-text, the first phrase and the voice add up to about 300 ms, so under 500 ms needs a vision model that returns its first token for a new image question in under about 200 ms. Options, in order of expected gain:
 1. A faster GPU for the self-hosted model (A10G, L4 or better). The model's own compute, not the network, is the bottleneck on the T4.
