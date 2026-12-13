@@ -1,0 +1,598 @@
+{
+  "summary": {
+    "ttfab_ms": {
+      "n": 14,
+      "mean": 750.1,
+      "p50": 764.2,
+      "p90": 851.1,
+      "p95": 925.5,
+      "min": 537.2,
+      "max": 1035.3
+    },
+    "ttfab_vad_ms": {
+      "n": 14,
+      "mean": 745.3,
+      "p50": 764.2,
+      "p90": 845.1,
+      "p95": 925.5,
+      "min": 537.2,
+      "max": 1035.3
+    },
+    "ttfab_under_500ms": 0.0,
+    "barge_pause_ms": {
+      "n": 0
+    },
+    "barge_pause_vad_ms": {
+      "n": 0
+    },
+    "barge_in_ms": {
+      "n": 0
+    },
+    "barge_in_vad_ms": {
+      "n": 0
+    },
+    "barge_in_server_cancel_ms": {
+      "n": 0
+    },
+    "accuracy": 1.0,
+    "false_pauses": 0,
+    "stages_ms": {
+      "asr_final_ms": {
+        "n": 14,
+        "mean": 63.9,
+        "p50": 57.8,
+        "p90": 84.6,
+        "p95": 92.9,
+        "min": 48.6,
+        "max": 104.1
+      },
+      "eou_commit_ms": {
+        "n": 14,
+        "mean": 220.4,
+        "p50": 220.7,
+        "p90": 221.1,
+        "p95": 221.2,
+        "min": 219.3,
+        "max": 221.2
+      },
+      "run_start_ms": {
+        "n": 14,
+        "mean": 64.0,
+        "p50": 57.8,
+        "p90": 84.7,
+        "p95": 93.0,
+        "min": 48.6,
+        "max": 104.1
+      },
+      "vision_select_ms": {
+        "n": 14,
+        "mean": 12.7,
+        "p50": 8.6,
+        "p90": 38.7,
+        "p95": 48.0,
+        "min": 0.2,
+        "max": 51.3
+      },
+      "llm_ttft_ms": {
+        "n": 14,
+        "mean": 411.5,
+        "p50": 372.0,
+        "p90": 456.4,
+        "p95": 568.9,
+        "min": 329.8,
+        "max": 769.8
+      },
+      "first_phrase_ms": {
+        "n": 14,
+        "mean": 695.5,
+        "p50": 714.3,
+        "p90": 783.6,
+        "p95": 864.8,
+        "min": 494.8,
+        "max": 986.4
+      },
+      "tts_ttfb_ms": {
+        "n": 14,
+        "mean": 48.9,
+        "p50": 48.4,
+        "p90": 54.5,
+        "p95": 58.9,
+        "min": 41.8,
+        "max": 65.6
+      },
+      "ttfab_server_ms": {
+        "n": 14,
+        "mean": 744.4,
+        "p50": 763.2,
+        "p90": 843.8,
+        "p95": 924.4,
+        "min": 536.5,
+        "max": 1034.6
+      },
+      "images": {
+        "n": 14,
+        "mean": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      }
+    },
+    "errors": [],
+    "server_config": {
+      "asr": "deepgram",
+      "llm": "local:Qwen/Qwen3-VL-2B-Instruct",
+      "tts": "deepgram",
+      "vad": "silero",
+      "turn_detection": "vad",
+      "vision_strategy": "adaptive",
+      "pipeline": "stream",
+      "speculative": true,
+      "speculate_on_interim": false,
+      "eou_silence_ms": 220,
+      "vision_max_side": "256"
+    },
+    "vision_stats": {
+      "type": "vision_stats",
+      "frames_in": 368,
+      "keyframes": 36,
+      "keyframe_ratio": 0.098,
+      "compute_saving": 0.902,
+      "retention": 0.902,
+      "images_sent": 16,
+      "naive_images": 200,
+      "image_saving": 0.92,
+      "image_kb_sent": 71.6,
+      "avg_analyze_ms": 1.322,
+      "fps_target": 1.0
+    },
+    "rtt_ms": {
+      "n": 65,
+      "mean": 1.8,
+      "p50": 0.5,
+      "p90": 0.8,
+      "p95": 1.5,
+      "min": 0.4,
+      "max": 70.7
+    },
+    "runs": 2,
+    "accuracy_n": 14
+  },
+  "results": [
+    {
+      "scenario": "number_card",
+      "tests": "OCR on a static scene",
+      "turn": 1,
+      "false_starts": 0,
+      "ttfab_ms": 782.5,
+      "ttfab_vad_ms": 782.5,
+      "vad_eos_offset_ms": 0,
+      "reply": "The number written on the card is 7.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 104.1,
+        "eou_commit_ms": 220.6,
+        "run_start_ms": 104.1,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 330.6,
+        "first_phrase_ms": 738.9,
+        "tts_ttfb_ms": 42.9,
+        "ttfab_server_ms": 781.8,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 286,
+          "completion_tokens": 11
+        },
+        "barge_in": null,
+        "user_text": "What number is written on the card I'm holding up?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "shape_color",
+      "tests": "colour grounding",
+      "turn": 2,
+      "false_starts": 0,
+      "ttfab_ms": 537.2,
+      "ttfab_vad_ms": 537.2,
+      "vad_eos_offset_ms": 0,
+      "reply": "The circle is red.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 48.6,
+        "eou_commit_ms": 221.0,
+        "run_start_ms": 48.6,
+        "vision_select_ms": 13.0,
+        "llm_ttft_ms": 329.8,
+        "first_phrase_ms": 494.8,
+        "tts_ttfb_ms": 41.8,
+        "ttfab_server_ms": 536.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 312,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is the circle?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "read_word",
+      "tests": "OCR of a word",
+      "turn": 3,
+      "false_starts": 0,
+      "ttfab_ms": 815.3,
+      "ttfab_vad_ms": 781.6,
+      "vad_eos_offset_ms": 32,
+      "reply": "The word on the screen is \"BANANA\".",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 67.9,
+        "eou_commit_ms": 219.8,
+        "run_start_ms": 68.0,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 362.2,
+        "first_phrase_ms": 725.5,
+        "tts_ttfb_ms": 55.3,
+        "ttfab_server_ms": 780.8,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 336,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "Can you read the word on the screen?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "scene_change",
+      "tests": "recency: the view changed while the user was talking",
+      "turn": 4,
+      "false_starts": 0,
+      "ttfab_ms": 693.4,
+      "ttfab_vad_ms": 693.4,
+      "vad_eos_offset_ms": 0,
+      "reply": "You are showing me a triangle.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 51.4,
+        "eou_commit_ms": 221.2,
+        "run_start_ms": 51.5,
+        "vision_select_ms": 46.3,
+        "llm_ttft_ms": 416.6,
+        "first_phrase_ms": 644.0,
+        "tts_ttfb_ms": 48.6,
+        "ttfab_server_ms": 692.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 477,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "Now what shape am I showing you right now?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "two_views",
+      "tests": "retention: an earlier view must survive frame filtering",
+      "turn": 6,
+      "false_starts": 0,
+      "ttfab_ms": 866.4,
+      "ttfab_vad_ms": 866.4,
+      "vad_eos_offset_ms": 0,
+      "reply": "The two colors of the shapes are red and blue.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 79.2,
+        "eou_commit_ms": 219.7,
+        "run_start_ms": 79.2,
+        "vision_select_ms": 9.3,
+        "llm_ttft_ms": 423.8,
+        "first_phrase_ms": 799.3,
+        "tts_ttfb_ms": 65.6,
+        "ttfab_server_ms": 865.0,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 506,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "Which two colors did the shapes I just showed you have?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "memory_set",
+      "tests": "sets up a cross-turn memory check",
+      "turn": 7,
+      "false_starts": 0,
+      "ttfab_ms": 750.6,
+      "ttfab_vad_ms": 750.6,
+      "vad_eos_offset_ms": 0,
+      "reply": "The number on the card is 42.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 49.2,
+        "eou_commit_ms": 221.2,
+        "run_start_ms": 49.3,
+        "vision_select_ms": 7.9,
+        "llm_ttft_ms": 356.0,
+        "first_phrase_ms": 703.1,
+        "tts_ttfb_ms": 46.5,
+        "ttfab_server_ms": 749.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 425,
+          "completion_tokens": 11
+        },
+        "barge_in": null,
+        "user_text": "Please remember the number on this card."
+      },
+      "run": 1
+    },
+    {
+      "scenario": "memory_recall",
+      "tests": "conversation context across turns",
+      "turn": 8,
+      "false_starts": 0,
+      "ttfab_ms": 678.6,
+      "ttfab_vad_ms": 678.6,
+      "vad_eos_offset_ms": 0,
+      "reply": "You showed me the number 42.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 53.1,
+        "eou_commit_ms": 220.8,
+        "run_start_ms": 53.2,
+        "vision_select_ms": 20.8,
+        "llm_ttft_ms": 366.6,
+        "first_phrase_ms": 632.6,
+        "tts_ttfb_ms": 44.2,
+        "ttfab_server_ms": 676.8,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 483,
+          "completion_tokens": 10
+        },
+        "barge_in": null,
+        "user_text": "What number did I show you a moment ago?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "number_card",
+      "tests": "OCR on a static scene",
+      "turn": 9,
+      "false_starts": 0,
+      "ttfab_ms": 690.2,
+      "ttfab_vad_ms": 690.2,
+      "vad_eos_offset_ms": 0,
+      "reply": "The number on the card is 7.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 86.9,
+        "eou_commit_ms": 220.8,
+        "run_start_ms": 87.0,
+        "vision_select_ms": 13.7,
+        "llm_ttft_ms": 362.8,
+        "first_phrase_ms": 638.4,
+        "tts_ttfb_ms": 50.6,
+        "ttfab_server_ms": 689.0,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 288,
+          "completion_tokens": 10
+        },
+        "barge_in": null,
+        "user_text": "Go. What number is written on the card I'm holding up?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "shape_color",
+      "tests": "colour grounding",
+      "turn": 10,
+      "false_starts": 0,
+      "ttfab_ms": 558.8,
+      "ttfab_vad_ms": 558.8,
+      "vad_eos_offset_ms": 0,
+      "reply": "The circle is red.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 57.4,
+        "eou_commit_ms": 219.8,
+        "run_start_ms": 57.5,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 366.4,
+        "first_phrase_ms": 509.4,
+        "tts_ttfb_ms": 48.7,
+        "ttfab_server_ms": 558.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 313,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is the circle?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "read_word",
+      "tests": "OCR of a word",
+      "turn": 11,
+      "false_starts": 0,
+      "ttfab_ms": 815.1,
+      "ttfab_vad_ms": 782.2,
+      "vad_eos_offset_ms": 32,
+      "reply": "The word on the screen is \"BANANA\".",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 58.5,
+        "eou_commit_ms": 220.1,
+        "run_start_ms": 58.7,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 377.5,
+        "first_phrase_ms": 728.9,
+        "tts_ttfb_ms": 52.6,
+        "ttfab_server_ms": 781.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 337,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "Can you read the word on the screen?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "scene_change",
+      "tests": "recency: the view changed while the user was talking",
+      "turn": 12,
+      "false_starts": 0,
+      "ttfab_ms": 704.6,
+      "ttfab_vad_ms": 704.6,
+      "vad_eos_offset_ms": 0,
+      "reply": "You are showing me a triangle.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 56.9,
+        "eou_commit_ms": 219.3,
+        "run_start_ms": 57.0,
+        "vision_select_ms": 13.7,
+        "llm_ttft_ms": 446.3,
+        "first_phrase_ms": 654.5,
+        "tts_ttfb_ms": 49.1,
+        "ttfab_server_ms": 703.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 478,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "Now what shape am I showing you right now?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "two_views",
+      "tests": "retention: an earlier view must survive frame filtering",
+      "turn": 14,
+      "false_starts": 0,
+      "ttfab_ms": 777.7,
+      "ttfab_vad_ms": 777.7,
+      "vad_eos_offset_ms": 0,
+      "reply": "The two colors are red and blue. Yes, the shapes I showed you have a red circle and a blue square.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 66.9,
+        "eou_commit_ms": 220.8,
+        "run_start_ms": 67.1,
+        "vision_select_ms": 51.3,
+        "llm_ttft_ms": 460.7,
+        "first_phrase_ms": 733.9,
+        "tts_ttfb_ms": 42.8,
+        "ttfab_server_ms": 776.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 508,
+          "completion_tokens": 25
+        },
+        "barge_in": null,
+        "user_text": "Which two colors? Did the shapes I just showed you have?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "memory_set",
+      "tests": "sets up a cross-turn memory check",
+      "turn": 15,
+      "false_starts": 0,
+      "ttfab_ms": 795.3,
+      "ttfab_vad_ms": 795.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "The number on the card is 42.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 58.1,
+        "eou_commit_ms": 219.8,
+        "run_start_ms": 58.2,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 391.3,
+        "first_phrase_ms": 747.0,
+        "tts_ttfb_ms": 47.6,
+        "ttfab_server_ms": 794.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 440,
+          "completion_tokens": 11
+        },
+        "barge_in": null,
+        "user_text": "Please remember the number on this card."
+      },
+      "run": 2
+    },
+    {
+      "scenario": "memory_recall",
+      "tests": "conversation context across turns",
+      "turn": 16,
+      "false_starts": 0,
+      "ttfab_ms": 1035.3,
+      "ttfab_vad_ms": 1035.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "You showed me the number 42.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 56.5,
+        "eou_commit_ms": 220.8,
+        "run_start_ms": 56.7,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 769.8,
+        "first_phrase_ms": 986.4,
+        "tts_ttfb_ms": 48.2,
+        "ttfab_server_ms": 1034.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 498,
+          "completion_tokens": 10
+        },
+        "barge_in": null,
+        "user_text": "What number did I show you a moment ago?"
+      },
+      "run": 2
+    }
+  ]
+}
