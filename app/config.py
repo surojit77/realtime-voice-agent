@@ -129,6 +129,9 @@ class Settings:
     # First spoken phrase: cut at a clause boundary after at least MIN words, or after MAX words.
     chunk_first_min_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MIN_WORDS", 3))
     chunk_first_max_words: int = field(default_factory=lambda: _int("CHUNK_FIRST_MAX_WORDS", 7))
+    # Question-aware views: send one view (the current one) unless the question is about a change or
+    # several things ("what changed", "which two"), then up to VISION_MAX_IMAGES views.
+    vision_views_by_question: bool = field(default_factory=lambda: _bool("VISION_VIEWS_BY_QUESTION", False))
     vision_fps_min: float = field(default_factory=lambda: _float("VISION_FPS_MIN", 1.0))
     vision_fps_max: float = field(default_factory=lambda: _float("VISION_FPS_MAX", 5.0))
     vision_capture_side: int = field(default_factory=lambda: _int("VISION_CAPTURE_SIDE", 640))

@@ -298,3 +298,14 @@ def test_race_does_not_wait_for_slow_loser_cleanup():
     assert first == "hello" and rest == [" world"]
     assert first_ms < 200, first_ms   # was ~510 ms when cleanup blocked the first token
     assert closed == [True]
+
+
+def test_needs_several_views():
+    from app.session import needs_several_views
+    # benchmark questions: only two_views needs more than the current view
+    assert needs_several_views("Which two colors did the shapes I just showed you have?")
+    assert needs_several_views("What changed just now?")
+    assert not needs_several_views("Now what shape am I showing you right now?")
+    assert not needs_several_views("What number is written on the card I'm holding?")
+    assert not needs_several_views("What color is the circle?")
+    assert not needs_several_views("Can you read the word on the screen?")

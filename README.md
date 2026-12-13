@@ -196,6 +196,7 @@ All settings are environment variables; see `.env.example`.
 | `VISION_MAX_IMAGES` / `VISION_TILE` | 2 / true | Views per question, tiled into one image |
 | `VISION_MAX_SIDE` | 320 | Pixel size per view sent to the model (768 for small text) |
 | `CHUNK_FIRST_MIN_WORDS` / `CHUNK_FIRST_MAX_WORDS` | 3 / 7 | First spoken phrase: clause boundary after MIN words, or cut after MAX words |
+| `VISION_VIEWS_BY_QUESTION` | false | Send only the current view unless the question is about a change or several things ("which two", "what changed"); to be benchmarked |
 | `VISION_FRESH_WAIT_MS` | 120 | Wait for the frame requested when the user pauses |
 | `LOCAL_LLM_URL` / `LOCAL_LLM_MODEL` / `LOCAL_LLM_API_KEY` | (empty) | Self-hosted OpenAI-compatible vision model (vLLM); used automatically when set |
 | `VISION_CHANGE_THRESHOLD` | 0.015 | Keyframe sensitivity (raise for noisy webcams) |

@@ -63,6 +63,18 @@ _PAST = re.compile(
     r"you (just )?saw)\b", re.I)
 
 
+_SEVERAL = re.compile(
+    r"\b(two|both|three|several|each|all the|chang\w*|differen\w*|compar\w*|switch\w*|swap\w*|"
+    r"sequence|in order|first|then|before|after|earlier|previous\w*|moved?|went|became|just (showed|held|did))\b",
+    re.I)
+
+
+def needs_several_views(text: str) -> bool:
+    """True when a question is about a change or several things seen over time, so the model
+    needs more than the current view: "Which two colours did I just show you?", "What changed?" """
+    return bool(_SEVERAL.search(text or ""))
+
+
 def refers_to_past(text: str) -> bool:
     """True for questions about earlier turns: "What number did I show you a moment ago?" """
     return bool(_PAST.search(text or ""))
@@ -204,7 +216,7 @@ class Session:
             self.history.clear()
         elif kind == "config" and self.cfg.allow_debug_hints:
             for key in ("vision_strategy", "vision_max_images", "speculative", "speculate_on_interim", "pipeline",
-                        "eou_silence_ms", "vision_enabled", "turn_detection", "llm_provider", "vision_fresh_wait_ms", "chunk_first_min_words", "chunk_first_max_words",
+                        "eou_silence_ms", "vision_enabled", "turn_detection", "llm_provider", "vision_fresh_wait_ms", "vision_views_by_question", "chunk_first_min_words", "chunk_first_max_words",
                         "barge_pause_threshold", "barge_confirm_frames", "vad_start_frames"):
                 if key in msg:
                     setattr(self.cfg, key, _coerce(getattr(self.cfg, key), msg[key]))
@@ -572,7 +584,11 @@ class Session:
             if self.cfg.vision_enabled and self.cfg.vision_fresh_wait_ms > 0 and self.capture_requested_t:
                 fresh = await self.vision.wait_newer(self.capture_requested_t, self.cfg.vision_fresh_wait_ms / 1000)
                 run.info["fresh_frame"] = fresh
-            images = await self.vision.select(run.utt_start_t)
+            views = None
+            if self.cfg.vision_views_by_question and not needs_several_views(run.user_text):
+                views = 1  # one current view is enough: fewer pixels for the model to read
+            run.info["views_cap"] = views or self.cfg.vision_max_images
+            images = await self.vision.select(run.utt_start_t, views)
             run.t["vision_done"] = now()
             run.info["images"] = len(images)
             if self.cfg.vision_debug_dir and images:  # save exactly what the model was shown
@@ -768,6 +784,7 @@ class Session:
             "interim_restarts": run.info.get("interim_restarts", 0),
             "images": run.info.get("images"),
             "fresh_frame": run.info.get("fresh_frame"),
+            "views_cap": run.info.get("views_cap"),
             "audio_s": run.info.get("audio_s"),
             # all relative to the arrival of the user's last voiced audio frame
             "asr_final_ms": ms(t.get("final"), run.speech_end_t),

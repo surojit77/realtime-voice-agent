@@ -256,15 +256,16 @@ class FrameBuffer:
                 return False
         return True
 
-    async def select(self, window_start: float) -> list[str]:
-        """Pick images for a turn whose user speech began at ``window_start``."""
+    async def select(self, window_start: float, max_images: int | None = None) -> list[str]:
+        """Pick images for a turn whose user speech began at ``window_start`` (at most
+        ``max_images`` views, default VISION_MAX_IMAGES)."""
         if not self.cfg.vision_enabled or self.latest is None:
             return []
         strategy = self.cfg.vision_strategy
         start = window_start - 1.0  # include what was visible just before speaking
         in_window = [f for f in self.raw if f.t >= start] or [self.latest]
         self.stats.naive_images += len(in_window)
-        n = max(1, self.cfg.vision_max_images)
+        n = max(1, self.cfg.vision_max_images if max_images is None else max_images)
 
         if strategy == "latest":
             chosen = [self.latest]
