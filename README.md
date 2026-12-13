@@ -39,6 +39,7 @@ How each change moved the median:
 | same, 320 px / 2 views | 867 ms | 7/7 |
 | Codespace + self-hosted **Qwen3-VL-2B** on Kaggle T4, 320 px / 2 views, Deepgram voice, first run | 665 ms | 14/14 |
 | **same, model warmed up** (two runs, first phrase after 4 or 8 words) | **532–537 ms** (p95 562–639 ms, fastest 375 ms) | **28/28** |
+| same, agent restarted with startup warm-up (model on Kaggle already warm) | 517 ms (p95 586 ms, 3 of 8 under 500 ms) | 7/7 |
 
 - **Moving the server to the US** cut speech-to-text finishing from about 343 ms to about 113 ms. Network trips to the services fell from hundreds of milliseconds to 4–6 ms.
 - **Deepgram's voice** starts in 128 ms against Cartesia's 145 ms; the medians match (755 vs 749 ms) and Deepgram's slow tail is shorter (p95 919 vs 991 ms). It uses the same key as speech-to-text, and Cartesia's free credits ran out during benchmarking, so it is now the default.

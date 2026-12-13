@@ -281,6 +281,7 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | Codespace + Qwen3-VL-2B on Kaggle T4, 320 px / 2 views, Deepgram voice, first run | 665 ms | 746 ms | 16 | 14/14 |
 | same, warmed up, first phrase after 8 words | 532 ms | 562 ms | 14 | 14/14 |
 | same, warmed up, first phrase after 4 words | 537 ms | 639 ms | 14 | 14/14 |
+| same, agent restarted with startup warm-up (model already warm on Kaggle) | 517 ms | 586 ms | 8 | 7/7 |
 | Codespace + Qwen3-VL-4B on Kaggle T4, 768 px / 3 views | 1,377 ms | 1,747 ms | 16 | 14/14 |
 | same, 448 px / 3 views | 1,049 ms | 1,244 ms | 8 | 7/7 |
 | same, 320 px / 2 views | 867 ms | 1,159 ms | 8 | 7/7 |
@@ -310,7 +311,7 @@ The free T4 thus matched Groq (867 against 872 ms at comparable settings) withou
 
 Qwen3-VL-2B on the same Kaggle T4, behind the same tunnel, produced its first word in a median of about 236 ms with fresh pictures (135–336 ms), half of Groq's 458 ms. Its first full benchmark run had a median of 665 ms. Two runs straight after, with the model now warm, came in at 532 and 537 ms, every answer correct ([raw results](results/codespaces-kaggle-t4-qwen3vl2b-320px/), [warm runs](results/codespaces-kaggle-2b-first-phrase/)).
 
-The roughly 130 ms difference is most likely warm-up. vLLM compiles GPU kernels the first time it meets a new input shape; its log on Kaggle warned about this during inference. Repeating the same picture, as the notebook's quick test does, does not warm up the shapes of real turns. The agent now sends a few warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`, default 3 rounds), using random pictures in the same sizes a turn sends (one view and a two-view tile) and prompts of a few lengths. This is not yet measured live.
+The roughly 130 ms difference is most likely warm-up. vLLM compiles GPU kernels the first time it meets a new input shape; its log on Kaggle warned about this during inference. Repeating the same picture, as the notebook's quick test does, does not warm up the shapes of real turns. The agent now sends a few warm-up questions to a self-hosted model at startup (`LLM_WARMUP_QUESTIONS`, default 3 rounds), using random pictures in the same sizes a turn sends (one view and a two-view tile) and prompts of a few lengths. A fresh agent start with this warm-up gave a median of 517 ms (3 of 8 answers under 500 ms; [raw results](results/codespaces-kaggle-2b-warm-restart/)). The model server on Kaggle was still warm from the earlier runs, so that run confirms the warm figure but does not isolate the warm-up's own effect; that needs a freshly started model server.
 
 The first spoken phrase was compared at "after 4 words" against the default "after 8 words" (`chunk_first_max_words=3,7`): 537 against 532 ms, so no gain. Once warm, the 2B model writes words fast enough that the phrase is complete within a few tens of milliseconds.
 
