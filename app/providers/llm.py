@@ -221,6 +221,7 @@ class RaceLLM(LLMBase):
         pending = {asyncio.ensure_future(g.__anext__()): m for m, g in gens.items()}
         errors: list[BaseException] = []
         winner = first = None
+        also_ready: list = []  # providers that answered in the same instant as the winner
         try:
             while pending and winner is None:
                 done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
@@ -229,6 +230,8 @@ class RaceLLM(LLMBase):
                     exc = task.exception()
                     if exc is None and winner is None:
                         winner, first = m, task.result()
+                    elif exc is None:
+                        also_ready.append((task, gens[m]))  # a tie: this one lost, close it too
                     elif isinstance(exc, StopAsyncIteration):
                         continue  # empty reply from this one
                     elif exc is not None:
@@ -242,7 +245,7 @@ class RaceLLM(LLMBase):
         finally:
             # Losers: cancel now, but close their HTTP streams in the background so the winner's
             # first token is not held back by a slow connection teardown.
-            losers = [(task, gens[m]) for task, m in pending.items()]
+            losers = [(task, gens[m]) for task, m in pending.items()] + also_ready
             for task, _ in losers:
                 task.cancel()
             if losers:
@@ -254,10 +257,13 @@ class RaceLLM(LLMBase):
                 raise errors[0]
             return
         self.last_winner = winner.name
-        yield first
-        async for tok in gens[winner]:
-            yield tok
-        self.last_usage = winner.last_usage
+        try:
+            yield first
+            async for tok in gens[winner]:
+                yield tok
+            self.last_usage = winner.last_usage
+        finally:
+            await gens[winner].aclose()  # stop the winner's stream too if the reply is cancelled
 
 
 class MockLLM(LLMBase):

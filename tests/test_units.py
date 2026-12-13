@@ -309,3 +309,43 @@ def test_needs_several_views():
     assert not needs_several_views("What number is written on the card I'm holding?")
     assert not needs_several_views("What color is the circle?")
     assert not needs_several_views("Can you read the word on the screen?")
+
+
+def test_race_closes_every_loser_even_on_a_tie_and_winner_on_cancel():
+    import asyncio
+    from app.providers.llm import LLMBase, RaceLLM
+
+    closed = []
+
+    async def run():
+        go = asyncio.Event()
+
+        def make(name):
+            class P(LLMBase):
+                async def stream(self, messages):
+                    try:
+                        await go.wait()  # both answer in exactly the same instant
+                        for tok in ("a ", "b ", "c "):
+                            yield tok
+                            await asyncio.sleep(0.05)
+                    finally:
+                        closed.append(name)
+            p = P()
+            p.name = name
+            return p
+
+        race = RaceLLM([make("one"), make("two")])
+        gen = race.stream([{"role": "user", "content": "hi"}])
+        first = asyncio.ensure_future(gen.__anext__())
+        await asyncio.sleep(0.01)
+        go.set()
+        assert await first == "a "
+        await asyncio.sleep(0.02)
+        during = list(closed)  # the tied loser must already be closed while the winner streams
+        await gen.aclose()  # the reply is cancelled (barge-in)
+        await asyncio.sleep(0.05)
+        return during, sorted(closed)
+
+    during, after = asyncio.run(run())
+    assert len(during) == 1
+    assert after == ["one", "two"]
