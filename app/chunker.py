@@ -29,6 +29,7 @@ async def phrase_chunks(
     buf = ""
     first = True
     t_first = None
+    expired = False  # the first-phrase time limit has passed: speak as soon as two words are whole
     loop = asyncio.get_running_loop()
     it = tokens.__aiter__()
     nxt: asyncio.Future | None = None
@@ -37,7 +38,7 @@ async def phrase_chunks(
             if nxt is None:
                 nxt = asyncio.ensure_future(it.__anext__())
             timeout = None
-            if first and first_flush_ms > 0 and t_first is not None:
+            if first and first_flush_ms > 0 and t_first is not None and not expired:
                 timeout = max(0.0, first_flush_ms / 1000 - (loop.time() - t_first))
             done, _ = await asyncio.wait({nxt}, timeout=timeout)
             if not done:  # first phrase is taking too long: speak the finished words now
@@ -47,7 +48,7 @@ async def phrase_chunks(
                     yield phrase + " "
                     first = False
                 else:
-                    t_first = None  # not two whole words yet: wait for the next token
+                    expired = True  # not two whole words yet: speak the moment there are
                 continue
             task, nxt = nxt, None
             try:
@@ -57,6 +58,12 @@ async def phrase_chunks(
             if t_first is None:
                 t_first = loop.time()
             buf += clean(tok)
+            if first and expired:
+                cut = _word_cut(buf, 2)
+                if cut is not None:
+                    phrase, buf = buf[:cut].strip(), buf[cut:]
+                    yield phrase + " "
+                    first = False
             while True:
                 cut = _find_cut(buf, first, first_min_words, first_max_words, max_words)
                 if cut is None:

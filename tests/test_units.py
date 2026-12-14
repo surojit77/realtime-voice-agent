@@ -523,3 +523,29 @@ def test_lone_opener_counts_as_unfinished_question():
     assert not looks_incomplete("Stop.")
     assert not looks_incomplete("Yes.")
     assert looks_incomplete("What is the")   # existing rule still works
+
+
+def test_first_phrase_flush_does_not_restart_its_timer():
+    import asyncio
+    from app.chunker import phrase_chunks
+
+    async def tokens():  # leading-space tokens, as vLLM streams them; slow at first
+        yield "The"
+        await asyncio.sleep(0.07)       # limit (60 ms) passes with only one whole word
+        yield " number"
+        await asyncio.sleep(0.02)
+        yield " on"                     # now "The number" is whole: speak immediately
+        await asyncio.sleep(0.2)
+        yield " the card is 7."
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        t0, out = loop.time(), []
+        async for p in phrase_chunks(tokens(), first_flush_ms=60):
+            out.append((round(loop.time() - t0, 2), p))
+        return out
+
+    out = asyncio.run(run())
+    assert out[0][1].strip() == "The number"
+    assert out[0][0] < 0.12, out          # ~0.09 s; the old code restarted the timer (~0.15 s)
+    assert "".join(p for _, p in out).split() == "The number on the card is 7.".split()
