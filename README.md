@@ -4,15 +4,15 @@ A streaming voice assistant that **sees through your webcam and talks back**. Mi
 
 Built for the Topcoder challenge *Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming)*. The full technical report is in [`docs/REPORT.md`](docs/REPORT.md).
 
-## Results (live services, 13 December 2026)
+## Results (live services, 13–14 December 2026)
 
 Measured end to end with the benchmark client in this repo, using free-tier accounts. The server and the
-benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all four services
+benchmark client ran in a GitHub Codespace in **US East**, 4–30 ms from all four services
 ([raw results](docs/results/)). The browser in India adds one India–US round trip to every figure.
 
 | Requirement | Target | Measured (best configuration) | Met |
 |---|---|---|---|
-| Time to first audio byte (TTFAB) | < 500 ms | **median 418 ms**, mean 413 ms, p95 491 ms, p99 521 ms, fastest 213 ms; **78 of 80 answers under 500 ms** (self-hosted Qwen3-VL-2B on a Modal L4 GPU, free credit; 80 questions). Without a GPU (Groq default): 755–818 ms | Yes |
+| Time to first audio byte (TTFAB) | < 500 ms | **median 418 ms**, mean 413 ms, p95 491 ms, p99 528 ms, fastest 213 ms; **78 of 80 answers under 500 ms** (self-hosted Qwen3-VL-2B on a Modal L4 GPU, free credit; 80 questions). Without a GPU (Groq default): 755–818 ms | Yes |
 | Barge-in: voice paused | < 150 ms | **0.7–2.9 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 10 in the final run) | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 10 in the final run) | Yes |
 | Visual-verbal accuracy | correct answers | **70/70** in the final 80-question run and **48/48** on 24 different questions in four voices (Modal L4); 14/14 and 13/14 in the two Groq default runs (one real miss); synthetic test scenes | Yes |
@@ -293,7 +293,7 @@ app/
 web/                      browser client: WebSocket or WebRTC, AudioWorklets, level meter, latency history, metrics export
 bench/                    benchmark client, scenarios, synthetic scenes, VAD evaluation, charts
 scripts/                  model download, provider self-check
-tests/                    22 tests, including end-to-end mock tests over WebSocket (question + barge-in) and WebRTC
+tests/                    38 tests, including end-to-end mock tests over WebSocket (question + barge-in) and WebRTC
 docs/                     report, demo script, measured results
 ```
 

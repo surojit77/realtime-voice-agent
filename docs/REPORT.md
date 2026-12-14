@@ -1,27 +1,27 @@
 # Real-time multimodal voice agent: technical report
 
-Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming). Report date: 13 December 2026 (first version 11 December; sections 10–12 add later experiments).
+Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech Streaming). Report date: 15 December 2026 (first version 11 December). Sections 4–9 describe the first benchmark and are kept as the historical baseline; sections 10–12 add later experiments; section 13 covers the live browser demonstration and section 14 concludes. Final results are in section 1 and section 12.
 
 ## 1. Summary
 
-The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, it pauses its voice within about 2 ms of the first frame of their speech and cancels generation within about 34 ms.
+The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, the server sends a pause signal within about 3 ms of the first frame of their speech and confirms cancellation of generation and synthesis within about 34 ms (benchmark client next to the server; this measures the arrival of the control messages and the local cancellation, not the instant a remote GPU stops computing or a speaker goes silent).
 
-The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. The fastest setup, a self-hosted Qwen3-VL-2B on a Modal L4 GPU in US East (free monthly credit), reached a **median time to first audio byte (TTFAB) of 418 ms** over 80 questions (mean 413 ms, p95 491 ms, p99 521 ms, fastest 213 ms), with **78 of 80 answers under 500 ms** and all 70 graded answers correct. The no-GPU default (Groq, 320 px views, Deepgram voice) measured 755 ms and 818 ms on two days, with 14/14 and 13/14 correct. Section 12 shows how hosting, picture size, the voice service, the model, the GPU and turn-taking each changed the result.
+The final benchmarks ran on 14 December, with the server and benchmark client in a GitHub Codespace in US East, 4–30 ms from all services. In the fastest tested configuration, a self-hosted Qwen3-VL-2B on a Modal L4 GPU in US East (free monthly credit), the **median time to first audio byte (TTFAB) was 418 ms** over 80 questions (mean 413 ms, p95 491 ms, p99 528 ms, fastest 213 ms, slowest 556 ms), with **78 of 80 answers under 500 ms** and all 70 graded answers correct. On a second suite of 24 different questions in four voices, the same setup had a median of 450 ms (p95 543 ms, 36 of 48 under 500 ms) with 48 of 48 correct. The no-GPU default (Groq, 320 px views, Deepgram voice) measured 755 ms and 818 ms on two days, with 14/14 and 13/14 correct. Section 12 shows how hosting, picture size, the voice service, the model, the GPU and turn-taking each changed the result.
 
 | Requirement | Target | Measured | Met |
 | --- | --- | --- | --- |
-| TTFAB | < 500 ms | median 418 ms, mean 413 ms, p95 491 ms, 78 of 80 answers under 500 ms (Modal L4, Qwen3-VL-2B, US East). No-GPU default (Groq): 755–818 ms. From India on 11 December: 991 ms | Yes (with a GPU) |
-| Barge-in: voice paused | < 150 ms | 0.7–2.9 ms after the first frame of the interrupting speech (n = 10, final run); about 35 ms after its first sound, counting the 32 ms frame | Yes |
-| Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 10, final run); about 65 ms after the first sound | Yes |
+| TTFAB | < 500 ms | Main suite: median 418 ms, mean 413 ms, p95 491 ms, p99 528 ms, 78 of 80 answers under 500 ms. Varied suite: median 450 ms, p95 543 ms, 36 of 48 under 500 ms (both Modal L4, Qwen3-VL-2B, US East). No-GPU default (Groq): 755–818 ms. From India on 11 December: 991 ms | Median yes, in the tested GPU configuration; not every answer |
+| Barge-in: pause signal received | < 150 ms | 0.7–2.9 ms after the first frame of the interrupting speech (n = 10, final run); about 35 ms after its first sound, counting the 32 ms frame | Yes |
+| Barge-in: cancel confirmed (`interrupt` received) | < 150 ms | 31.5–34.4 ms after the first frame (n = 10, final run); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
-| Visual-verbal accuracy | correct answers | 70/70 in the final 80-question run and 48/48 on a second set of 24 different questions in four voices (Modal L4; 38/48 before a turn-taking fix); 14/14 and 13/14 in the two Groq default runs; synthetic test scenes | Yes |
-| Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
+| Visual-verbal accuracy | correct answers | On synthetic test scenes: 70/70 in the final 80-question run and 48/48 on a second set of 24 different questions in four voices (Modal L4; 38/48 before a turn-taking fix); 14/14 and 13/14 in the two Groq default runs | Yes, on these suites |
+| Visual compute saving | fewer frames processed | 84.4% of frames not kept as keyframes in the first benchmark; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
 
-Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, Groq `qwen/qwen3.8-27b` vision-language model (reasoning off; Gemini as a fallback in a provider race; optional self-hosted Qwen3-VL via vLLM), Deepgram Aura streaming TTS (Cartesia Sonic optional; it was the voice in sections 4–11). Python asyncio + FastAPI server; browser client with AudioWorklets.
+Stack: Silero VAD (local ONNX), Deepgram Nova-3 streaming speech-to-text, a vision-language model (default without a GPU: Groq `qwen/qwen3.8-27b`, reasoning off, Gemini as a fallback in a provider race; fastest tested: self-hosted Qwen3-VL-2B on vLLM), Deepgram Aura streaming TTS (Cartesia Sonic optional; it was the voice in sections 4–11). Python asyncio + FastAPI server; browser client with AudioWorklets.
 
-Sections 4–9 describe the first live benchmark (11 December, laptop in Kolkata). Sections 10–12 cover what changed since.
+Sections 4–9 describe the first live benchmark (11 December, laptop in Kolkata) and use the configuration of that day (Cartesia voice, up to 3 views at 768 px). Sections 10–12 cover what changed since.
 
 ## 2. System architecture
 
@@ -33,10 +33,10 @@ Each stage runs as its own asyncio task and communicates through an event bus, s
  cam  -> JPEG at server-set fps ---------+-> transport -> event bus -+-> audio loop: Silero VAD + Deepgram ASR
                                          |                           +-> vision loop: change detection, keyframes, fps
                                          |                           +-> turn manager: end of turn, speculation, barge-in
- speaker <- flushable playback <---------+<- output writer <- response run: pick views -> Qwen VLM -> chunker -> Cartesia TTS
+ speaker <- flushable playback <---------+<- output writer <- response run: pick views -> Qwen VLM -> chunker -> Deepgram Aura TTS
 ```
 
-The turn manager is a single coroutine that handles every control event in order, so turn state has no race conditions. Each reply runs as one cancellable task, which is what makes a 0.3 ms server-side cancel possible. One output-writer task owns the socket, so an interrupt can jump ahead of queued audio.
+The turn manager is a single coroutine that handles every control event in order, which serialises changes to turn state and avoids races between events. Each reply runs as one cancellable task, which is what makes a 0.3 ms server-side cancel possible. One output-writer task owns the socket, so an interrupt can jump ahead of queued audio.
 
 ## 3. Implementation by phase
 
@@ -50,15 +50,15 @@ The turn manager is a single coroutine that handles every control event in order
 
 - **Source-side downsampling.** The server tells the browser what frame rate to send: 1 fps for a static scene, up to 5 fps with motion or while the user is talking.
 - **Change detection.** Each JPEG is decoded at 1/8 scale into a 64 x 48 YCbCr thumbnail (0.7 ms per frame measured). Luma is mean-normalised to ignore auto-exposure drift. Chroma is kept, so a red-to-blue swap of equal brightness still registers. A frame becomes a keyframe only if it differs from the last one beyond a threshold; motion-blurred candidates wait up to 300 ms for a sharper frame.
-- **Turn-time selection.** For each question the agent takes the view on screen when the user started speaking plus every change since. Farthest-point selection caps this at 3 views, always including the newest.
-- **Tiling.** The views are placed side by side in a single image labelled "1 earlier", "2 earlier", "3 NOW", and the question tells the model which view is current. The provider bills a flat 2,048 tokens per image, so three views cost the same as one.
+- **Turn-time selection.** For each question the agent takes the view on screen when the user started speaking plus every change since. Farthest-point selection caps this at 2 views by default (`VISION_MAX_IMAGES`; 3 in the first benchmark), always including the newest. Views are scaled to 320 px on the long side (768 px in the first benchmark).
+- **Tiling.** The views are placed side by side in a single image, labelled "earlier" and "NOW", and the question tells the model which view is current. Groq bills a flat 2,048 tokens per image, so several tiled views cost the same as one.
 
 ### Phase 3: pipelined streaming inference (VLM + TTS)
 
 - **Streaming ASR.** Audio streams to Deepgram continuously; a `Finalize` message at the first silent frame flushes the last words.
 - **Speculative response.** The VLM and TTS run starts as soon as the final transcript arrives, during the end-of-turn wait. Its audio is held behind a gate and released when the pause is confirmed, or discarded if the user keeps talking.
 - **Phrase chunking.** VLM tokens stream into a chunker that cuts the first phrase at the first clause boundary (3 or more words) and later phrases at sentence ends. Each phrase goes to TTS as soon as it is complete.
-- **Warm connections.** One pooled keep-alive HTTP client for the VLM, and a persistent TTS WebSocket using Cartesia contexts. The TTS socket is re-opened while the user is still speaking if it dropped.
+- **Warm connections.** One pooled keep-alive HTTP client for the VLM, and a persistent TTS WebSocket (Deepgram Aura by default; Cartesia contexts when Cartesia is selected). The TTS socket is re-opened while the user is still speaking if it dropped.
 - **Baseline.** `PIPELINE=sequential` waits for the whole reply before synthesis, so the benefit of streaming can be measured with identical services.
 
 ### Phase 4: interruption handling (barge-in) and final optimisation
@@ -90,7 +90,9 @@ Definitions, all on the client clock unless noted:
 
 Run: 3 rounds of 8 scenarios, 20 s gap between questions. Groq's free tier allows 7,000 input tokens per minute; 10 of 24 turns hit that limit and were excluded rather than counted as slow. Client and server ran on the same laptop, so client-server network time is under 1 ms; all three AI services are reached over the internet from Kolkata. Raw results: [`docs/results/live-2026-12-11/summary_main.md`](results/live-2026-12-11/summary_main.md).
 
-## 5. Results
+## 5. Results of the first benchmark (11 December, historical)
+
+These are the initial results that the later sections improve on. The final results are in section 1 and section 12.
 
 ### Response time
 
@@ -167,7 +169,7 @@ Silero cuts false triggers by three quarters compared with an energy threshold, 
 
 All 13 graded answers were correct, including the two scenarios where the view changes during the question. Examples: "You're showing me a yellow triangle right now" (`scene_change`) and "The shapes were red and blue" (`two_views`).
 
-## 6. Latency analysis and path to under 500 ms
+## 6. Initial bottleneck analysis (first benchmark)
 
 The three cloud services account for 984 of the 986 ms mean. The offline mock run supports this: with a simulated 180 ms model and 80 ms voice on the same machine, the identical pipeline reached a 447 ms median TTFAB. Reaching the target with real services depends on the services, not the pipeline design. Options, from least to most change:
 
@@ -196,17 +198,20 @@ See the README for full instructions. In short:
 
 ```bash
 uv venv --python 3.12 && source .venv/bin/activate
-uv pip install -r requirements.txt
+uv pip install -r requirements.lock   # exact tested versions
 python scripts/check_providers.py
 python -m uvicorn app.main:app --port 8000
-python -m bench.run_benchmark --runs 3 --gap 20
+python -m bench.run_benchmark --runs 10 --gap 20                # main suite, 8 scenarios
+python -m bench.run_benchmark --runs 2 --gap 20 --suite varied  # 24 further questions
 python -m bench.run_benchmark --runs 2 --gap 20 --compare-pipeline stream,sequential
 python -m bench.vad_eval
 ```
 
-`pytest` runs 22 tests, including end-to-end tests that start the server, ask a question and interrupt the reply over WebSocket, and connect over WebRTC. `docker compose up --build` builds a self-contained image.
+`pytest` runs 38 tests, including end-to-end tests that start the server, ask a question and interrupt the reply over WebSocket, and connect over WebRTC. `docker compose up --build` builds a self-contained image (the Dockerfile was not built in the final test environment). For the self-hosted model, see `docs/MODAL.md`.
 
-## 9. Limitations
+## 9. Limitations of the first benchmark
+
+Limitations of the final runs are listed at the end of section 12.
 
 - **Sample size.** 14 TTFAB measurements and 3 barge-in measurements, limited by Groq's free-tier quota.
 - **WebRTC measurements.** The live benchmark used the WebSocket transport. In WebRTC mode, audio packets carry no frame sequence numbers, so latency is reported from the server's clock only.
@@ -233,7 +238,7 @@ Two provider problems were found and handled along the way:
 - **Gemini thinking levels.** Gemini 3 models cannot switch thinking off, and `gemini-3.8-flash` refused the "minimal" level. Dropping the setting made it think at its default level (11.3 s to first token). The client now steps to the next low level ("low") instead, and uses "none" for Gemini 2.5 models.
 - **Groq daily limit.** Groq's daily limit returns retry hints such as "try again in 7m12s". The race now parses them and skips a rate-limited provider until the limit lifts.
 
-## 11. V4: barge-in and robustness changes after an external review
+## 11. Barge-in and reliability changes (V4)
 
 An external review raised that the user-facing barge-in figure (258 ms from the first sound of the interruption) misses the 150 ms target, and that generation cancellation waited on a network call. Changes:
 
@@ -243,7 +248,7 @@ An external review raised that the user-facing barge-in figure (258 ms from the 
 | Non-blocking cancellation | The TTS's local state is cancelled first (so no stale audio reaches the next turn), the VLM task is cancelled in the same step, and the provider's cancel message is sent in the background | Mock: detection to cancel 0.1 ms; generation stopped 0.3 ms |
 | Urgent control messages | `pause` and `interrupt` are placed ahead of any queued audio on the socket | Unit and end-to-end tests |
 | Bounded camera queue | Camera frames use a 4-frame queue that drops the oldest; the audio loop warns when it falls more than 320 ms behind | Unit test |
-| Reproducibility | `requirements.lock` pins exact versions (Docker uses it); `--compare-config` benchmarks any session setting, e.g. interim speculation | Fresh install and 22 tests |
+| Reproducibility | `requirements.lock` pins exact versions (Docker uses it); `--compare-config` benchmarks any session setting, e.g. interim speculation | Fresh install and the 22 tests of that version |
 
 The live barge-in figures were re-measured with the corrected clips (section 12): pause 0.7–2.5 ms and cancel 31.5–34.4 ms after the first frame of the interrupting speech.
 
@@ -253,9 +258,9 @@ The first live V4 barge-in run (n = 3) measured the voice pausing 194 ms and gen
 
 The clips are now trimmed to the real voice onset and end: windows within 30 dB of the clip's loudest 10 ms window, for at least 30 ms, with a 10 ms margin. The same fix removes about 40 ms of fade at the end of clips, so earlier TTFAB figures, which were measured from the last frame of the clip, may be up to about 40 ms optimistic. The benchmark also now ignores interruptions that fire before the test speech, which explains one implausible 6 ms reading. All figures in section 12 use the corrected clips.
 
-## 12. Hosting, picture size and a self-hosted model (13 December 2026)
+## 12. Hosting, picture size and a self-hosted model (13–14 December 2026)
 
-All runs on 13 December used the corrected test clips. The server and the benchmark client ran in a GitHub Codespace (2 cores) in US East. Measured round trip from the codespace: Groq 3.7 ms, Gemini 4.0 ms, Deepgram 4.6 ms, Cartesia 5.5 ms. Raw results are in [`docs/results/`](results/).
+All runs on 13 and 14 December used the corrected test clips. The server and the benchmark client ran in a GitHub Codespace (2 cores) in US East. Measured round trip from the codespace: Groq 3.7 ms, Gemini 4.0 ms, Deepgram 4.6 ms, Cartesia 5.5 ms. Raw results are in [`docs/results/`](results/).
 
 ### Changes before these runs
 
@@ -324,7 +329,7 @@ Each setting was compared side by side, 2 runs per value, 14 graded answers each
 
 | Setting | A | B | Median change | Decision |
 | --- | --- | --- | --- | --- |
-| Start on the transcript's first draft (`speculate_on_interim`) | off: 847 ms (p90 974) | on: 705 ms (p90 774) | −142 ms in total, but only about −50 ms from speculation itself | On for self-hosted models (`SPECULATE_ON_INTERIM=auto`): the answer is used only if the final transcript matches, and a discarded attempt costs nothing on your own GPU. The stage timings show the model started about 50 ms earlier (run start 117 → 66 ms). Most of the remaining gap was Deepgram's voice starting in 48 ms instead of 133 ms in the second run, which speculation does not affect. Off for Groq (see below) |
+| Start on the transcript's first draft (`speculate_on_interim`) | off: 847 ms (p90 974) | on: 705 ms (p90 774) | −142 ms in total, but only about −50 ms from speculation itself | On for self-hosted models (`SPECULATE_ON_INTERIM=auto`): the answer is used only if the final transcript matches, and a discarded attempt costs no API fee or quota on your own GPU (it still uses GPU time). The stage timings show the model started about 50 ms earlier (run start 117 → 66 ms). Most of the remaining gap was Deepgram's voice starting in 48 ms instead of 133 ms in the second run, which speculation does not affect. Off for Groq (see below) |
 | Picture size (`vision_max_side`) | 256 px: 764 ms | 320 px: 798 ms | −34 ms | Kept 320 px. A small gain, and 256 px risks small text on real webcams |
 | End-of-speech silence (`eou_silence_ms`) | 160 ms: 800 ms | 220 ms: 829 ms | −29 ms | Kept 220 ms, so slower speakers are not cut off mid-sentence |
 | One view for simple questions (`vision_views_by_question`) | off: 708 ms | on: 777 ms | no gain | Off |
@@ -424,11 +429,31 @@ The main suite repeats 8 questions, so its accuracy says little about questions 
 
 The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice; they work for anyone with free API keys and no GPU. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The fastest measured setup is the self-hosted Qwen3-VL-2B on a Modal L4 (median 418 ms, 78 of 80 answers under 500 ms), which needs a GPU (Modal's free monthly credit covers about 35 hours on an L4).
 
-Speech-to-text, the first phrase and the voice add up to about 300 ms, so under 500 ms needs a vision model that returns its first token for a new image question in under about 200 ms. Options, in order of expected gain:
-1. A faster GPU for the self-hosted model (A10G, L4 or better). The model's own compute, not the network, is the bottleneck on the T4.
-2. A paid low-latency tier of a hosted vision model.
-3. A voice service with a faster first audio (Deepgram Aura takes about 128 ms, Cartesia about 145 ms).
+Speech-to-text, the first phrase and the voice add up to about 250–300 ms, so under 500 ms needs a vision model that returns its first token for a new image question in under about 200 ms. Moving the self-hosted model from Kaggle's T4 to an L4 did this (first word 111–172 ms against 220–399 ms). Remaining options, not tested because they need paid resources:
+1. A paid low-latency tier of a hosted vision model, so the no-GPU default could also reach the target.
+2. A larger GPU (A10G, A100) to keep the tail under 500 ms on questions with two views.
+3. A voice service with a faster first audio (Deepgram Aura takes about 50–130 ms depending on its phase, Cartesia about 145 ms).
 
-None of these was tested here, because they need paid resources.
+Limitations of these runs:
+- **Samples.** The final runs have 80 (main) and 48 (varied) turns; the Groq and Kaggle runs 8 to 16 turns each.
+- **Synthetic scenes.** Large shapes and text on plain backgrounds; real webcam scenes are only covered by the live demonstration (section 13).
+- **Benchmark client next to the server.** The figures leave out the round trip between a user's browser and the server, which section 13 shows separately.
+- **Variation between runs.** Deepgram's fast and slow phases and the GPU host move the median by up to about 150 ms between sessions.
+- **Turn-taking.** Some mid-sentence pauses after a complete-sounding phrase are still answered early (see the varied suite above).
+- **Docker.** The image was not built in the final test environment.
 
-Limitations of these runs: small samples (8 to 16 turns), synthetic scenes with large shapes and text, and a benchmark client next to the server. A user in India adds one round trip between the browser and the server, which was not measured separately.
+## 13. Live browser demonstration (15 December 2026)
+
+The system was also used live from a browser on a MacBook in India, connected to the server in a GitHub Codespace in US East, with the self-hosted Qwen3-VL-2B on the Modal L4. This is a recorded demonstration, not a controlled benchmark.
+
+- **Covered:** naming a held object (a black water bottle), a colour (a red pen), reading a printed book title, a scene change (a smartphone), recalling an earlier view ("The water bottle you showed earlier was black") and interrupting a long answer, after which the agent answered the new request.
+- **Browser dashboard:** TTFAB median 792 ms and p95 822 ms over 7 turns (single turns about 690–820 ms); network round trip 273–354 ms; "barge-in: voice stopped" 267 and 272 ms.
+- **Why these figures are higher:** the browser measures on its own clock, so every figure includes the India–US round trip (about 300 ms) and the browser's audio buffering. The barge-in figure runs from sending the audio frame where speech began to receiving the stop message, so it is roughly one network round trip; the server's own part is the few milliseconds measured in section 12. Hosting the server and the model in the same region as the user would remove most of the gap.
+
+## 14. Conclusion
+
+The agent ingests audio and video continuously, filters camera frames into a few keyframes, starts its reply speculatively before the end of turn is confirmed, streams the model's words into the voice phrase by phrase, and stops in two stages when the user talks over it.
+
+Over the project the median TTFAB fell from 991 ms (first benchmark: laptop in India, Groq, 768 px views) to 418 ms (server in US East, self-hosted Qwen3-VL-2B on an L4, 320 px views, first-phrase timer). These two figures come from different hosting and models, so the 58% reduction reflects the whole set of changes rather than any single one; section 12 measures the contribution of each step. In the final configuration 78 of 80 answers arrived in under 500 ms (p95 491 ms) and all 70 graded answers were correct; on 24 further questions in four voices the median was 450 ms with 48 of 48 correct. The pause and cancel signals for an interruption arrive within 3 and 35 ms of the user's first speech frame.
+
+The no-GPU default (Groq) does not reach the target (755–818 ms), because a hosted model's first token takes about 450–550 ms. The main open problems are the network distance between user and server, end-of-turn detection when a speaker pauses after a complete-sounding phrase, and performance on real, cluttered scenes beyond the synthetic test set.
