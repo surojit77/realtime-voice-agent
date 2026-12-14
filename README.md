@@ -12,10 +12,10 @@ benchmark client ran in a GitHub Codespace in **US East**, 4–6 ms from all fou
 
 | Requirement | Target | Measured (best configuration) | Met |
 |---|---|---|---|
-| Time to first audio byte (TTFAB) | < 500 ms | default (Groq): median **755 ms**, p95 919 ms (n = 16). Fastest setup measured: self-hosted Qwen3-VL-2B on a free Kaggle T4, median **517–537 ms** in its fastest session (9 of 28 answers under 500 ms), but **696–860 ms** in other sessions of the same setup | No |
+| Time to first audio byte (TTFAB) | < 500 ms | default (Groq): median **755 ms** (p95 919 ms) on 13 December and **818 ms** (p95 1,334 ms) on 14 December, n = 16 each; Groq's free tier varies by day. Fastest setup measured: self-hosted Qwen3-VL-2B on a free Kaggle T4, median **517–537 ms** in its fastest session (9 of 28 answers under 500 ms), but **696–860 ms** in other sessions of the same setup | No |
 | Barge-in: voice paused | < 150 ms | **0.7–3.8 ms** after the first frame of the interrupting speech, about 35 ms after its first sound (n = 10) | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | **31.5–34.4 ms** after the first frame, about 65 ms after the first sound (n = 9; one impossible reading excluded) | Yes |
-| Visual-verbal accuracy | correct answers | **100%** of graded answers in every run on 13 December (14/14 in the default configuration) on synthetic test scenes | Yes |
+| Visual-verbal accuracy | correct answers | 14/14 and 13/14 in the two complete default-configuration runs (one real miss: "red and yellow" for red and blue); 100% in every self-hosted run. Synthetic test scenes | Mostly |
 | Frame filtering | save compute, keep information | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per question, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.94; 9 / 9 utterances | Yes |
@@ -34,6 +34,7 @@ How each change moved the median:
 | Codespace in US East, Groq, 768 px / 3 views | 872 ms | 13/13 |
 | Codespace in US East, Groq, 320 px / 2 views, Cartesia voice | 749 ms | 11/11 (`scene_change` rate-limited) |
 | **same, Deepgram Aura voice (default)** | **755 ms** (p95 919 ms) | **14/14** |
+| same, repeated on 14 December (new codespace) | 818 ms (p95 1,334 ms) | 13/14 |
 | Codespace + self-hosted Qwen3-VL-4B on a Kaggle T4 GPU, 768 px | 1,377 ms | 14/14 |
 | same, 448 px | 1,049 ms | 7/7 |
 | same, 320 px / 2 views | 867 ms | 7/7 |

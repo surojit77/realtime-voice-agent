@@ -6,7 +6,7 @@ Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech
 
 The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, it pauses its voice within about 2 ms of the first frame of their speech and cancels generation within about 34 ms.
 
-The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly in every run that day. The default configuration (Groq, 320 px views, Deepgram voice) reached a median time to first audio byte (TTFAB) of 755 ms (p90 866 ms, p95 919 ms, fastest 697 ms) in a complete run with every question answered. That is still about 255 ms above the 500 ms target. The fastest setup measured, a self-hosted Qwen3-VL-2B on a free Kaggle T4 GPU, reached a median of 532 ms (p95 562 ms) once warmed up, with 9 of 28 answers under 500 ms and all correct. The largest stage is the vision model's first token, about 458 ms with Groq and about 236 ms for the self-hosted 2B model; section 12 measures how hosting, picture size, the voice service and a self-hosted model change it.
+The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. With free-tier accounts it answered every graded visual and memory question correctly in every run that day. The default configuration (Groq, 320 px views, Deepgram voice) reached a median time to first audio byte (TTFAB) of 755 ms (p95 919 ms) in a complete run, and 818 ms (p95 1,334 ms) when repeated the next day, so Groq's free tier varies by day. That is still about 255 ms above the 500 ms target. The fastest setup measured, a self-hosted Qwen3-VL-2B on a free Kaggle T4 GPU, reached a median of 532 ms (p95 562 ms) once warmed up, with 9 of 28 answers under 500 ms and all correct. The largest stage is the vision model's first token, about 458 ms with Groq and about 236 ms for the self-hosted 2B model; section 12 measures how hosting, picture size, the voice service and a self-hosted model change it.
 
 | Requirement | Target | Measured | Met |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ The final benchmark ran on 13 December, with the server and benchmark client in 
 | Barge-in: voice paused | < 150 ms | 0.7–3.8 ms after the first frame of the interrupting speech (n = 10); about 35 ms after its first sound, counting the 32 ms frame | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 9; one impossible reading excluded); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
-| Visual-verbal accuracy | correct answers | 100% of graded answers in every 13 December run (14/14 in the complete default-configuration run) on synthetic test scenes | Yes |
+| Visual-verbal accuracy | correct answers | 14/14 and 13/14 in the two complete default-configuration runs (the miss: "red and yellow" for red and blue shapes); 100% in every self-hosted run. Synthetic test scenes, small samples | Mostly |
 | Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
@@ -280,6 +280,7 @@ All runs on 13 December used the corrected test clips. The server and the benchm
 | Codespace US East, Groq, 768 px / 3 views | 872 ms | 1,059 ms | 15 | 13/13 |
 | Codespace US East, Groq, 320 px / 2 views, Cartesia voice | 749 ms | 991 ms | 12 | 11/11 |
 | **same, Deepgram Aura voice (default)** | **755 ms** | **919 ms** | **16** | **14/14** |
+| same, repeated 14 December in a new codespace | 818 ms | 1,334 ms | 16 | 13/14 |
 | Codespace + Qwen3-VL-2B on Kaggle T4, 320 px / 2 views, Deepgram voice, first run | 665 ms | 746 ms | 16 | 14/14 |
 | same, warmed up, first phrase after 8 words | 532 ms | 562 ms | 14 | 14/14 |
 | same, warmed up, first phrase after 4 words | 537 ms | 639 ms | 14 | 14/14 |
@@ -360,6 +361,16 @@ Same Kaggle session, side by side (`--compare-config chunk_first_flush_ms=0,60`,
 - **The time limit on the first phrase works:** −68 ms of phrase buffering. The transcript happened to finish 50 ms later during that run, so the total understates the gain. It is now on automatically for a self-hosted model (`CHUNK_FIRST_FLUSH_MS=auto` → 60 ms). Hosted models write fast enough that it rarely triggers, so it stays off for them.
 - **The one miss was the model server, not the time limit.** For `memory_set`, the Kaggle server answered "Internal server error" before any word, so that turn had no audio, and the following `memory_recall` correctly had no number to recall. The agent now retries once when a server error arrives before the first word (rate limits are never retried).
 - **Picking the fastest Deepgram voice connection does not help.** Three connections opened together answered the test phrase in 129, 130 and 130 ms, and in a second session in 132, 137 and 152 ms. Deepgram's fast and slow phases change over time, not per connection, so `TTS_PROBE_CONNECTIONS` stays off.
+
+### Repeat of the default configuration (14 December)
+
+The default setup (Groq, 320 px, Deepgram voice) was run again the next day in a newly created codespace, also in US East. Measured round trips: Groq 3.7 ms, Gemini 7.7 ms, Cartesia 8.8 ms, Deepgram 29.6 ms ([raw results](results/codespaces-groq-default-2026-12-14/)).
+
+- Median 818 ms, p95 1,334 ms, fastest 446 ms (n = 16), against 755 ms and 919 ms the day before.
+- Speech-to-text finishing (about 110 ms) and the voice's first audio (about 135 ms) were unchanged. Groq's first token was slower and more spread out: 327–988 ms, median about 535 ms, against 360–736 ms and 449 ms the day before. The server also logged Groq's per-minute token limit several times. Each question uses about 2,000 of the free tier's 7,000 input tokens per minute.
+- Accuracy 13/14. The miss was a real vision error: for the red and blue shapes Groq answered "red and yellow". The same question was answered correctly in every earlier run.
+
+So on free tiers the default setup's median ranges from about 755 to 820 ms from one day to the next, depending mostly on Groq.
 
 ### Decision and remaining gap
 
