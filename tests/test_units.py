@@ -512,3 +512,14 @@ def test_first_phrase_flush_auto_follows_provider():
     assert Settings(local_llm_url="http://127.0.0.1:8001/v1", llm_api_key="", gemini_api_key="").chunk_first_flush_ms == 60
     assert Settings(local_llm_url="", llm_api_key="gsk_x", llm_provider="groq").chunk_first_flush_ms == 0
     assert Settings(local_llm_url="", llm_api_key="gsk_x", llm_provider="groq", chunk_first_flush_mode="80").chunk_first_flush_ms == 80
+
+
+def test_lone_opener_counts_as_unfinished_question():
+    from app.session import looks_incomplete
+    assert looks_incomplete("Now.")          # "Now... what shape am I showing you?"
+    assert looks_incomplete("Okay, so.")
+    assert looks_incomplete("So")
+    assert not looks_incomplete("Now what shape am I showing you right now?")
+    assert not looks_incomplete("Stop.")
+    assert not looks_incomplete("Yes.")
+    assert looks_incomplete("What is the")   # existing rule still works

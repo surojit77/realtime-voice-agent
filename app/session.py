@@ -80,10 +80,20 @@ def refers_to_past(text: str) -> bool:
     return bool(_PAST.search(text or ""))
 
 
+# A lone opener ("Now.", "So.", "Okay,") is how many questions start, followed by a short pause:
+# "Now... what shape am I showing you?". The recogniser often punctuates it as a full sentence,
+# so it counts as unfinished whatever punctuation it gets.
+_OPENERS = {"now", "so", "okay", "ok", "well", "um", "uh", "hmm", "and", "but", "also", "then",
+            "hey", "alright", "right", "look", "listen", "wait", "actually", "and now", "so now", "okay so"}
+
+
 def looks_incomplete(text: str) -> bool:
     t = text.strip().lower()
     if not t:
         return False
+    bare = " ".join(re.sub(r"[^\w\s']", " ", t).split())
+    if bare in _OPENERS:
+        return True
     if t[-1] in ".?!":
         return False
     return t.replace(",", " ").split()[-1] in _INCOMPLETE or t.endswith(",")
