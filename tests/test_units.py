@@ -549,3 +549,14 @@ def test_first_phrase_flush_does_not_restart_its_timer():
     assert out[0][1].strip() == "The number"
     assert out[0][0] < 0.12, out          # ~0.09 s; the old code restarted the timer (~0.15 s)
     assert "".join(p for _, p in out).split() == "The number on the card is 7.".split()
+
+
+def test_short_unpunctuated_fragments_count_as_unfinished():
+    from app.session import looks_incomplete
+    assert looks_incomplete("What shape")        # "What shape ... is at the top?"
+    assert looks_incomplete("What?")             # "What ... color was the card?"
+    assert not looks_incomplete("Is the square blue")   # complete, just unpunctuated: no extra wait
+    assert not looks_incomplete("How many squares are there")
+    assert not looks_incomplete("Which circle is bigger?")
+    assert not looks_incomplete("Yes.")
+    assert not looks_incomplete("Stop")

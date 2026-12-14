@@ -403,7 +403,20 @@ The main suite repeats 8 questions, so its accuracy says little about questions 
 - two questions that need no camera (general knowledge, arithmetic);
 - a colour memory across turns, a colour change while speaking, and the order of two views.
 
-Results are added below when measured.
+**Results on the Modal L4 setup** (2 runs, 48 graded answers, [raw results](results/modal-l4-varied/)): median TTFAB 300 ms (p95 379 ms) on the answers that completed, and **38 of 48 correct (79%)**.
+- **Correct every time:** all counting, left/right, size, yes/no, reading (including small white "EXIT" on black), dim/low-contrast/noisy/dark pictures, both no-camera questions and the colour memory, whenever the question reached the agent whole.
+- **8 misses were turn-taking, not vision.** The new voices pause mid-sentence, and the agent answered the first half:
+
+  | First part heard | Rest of the question | Status |
+  | --- | --- | --- |
+  | "What shape" (2 words, no punctuation) | "is that the top?" | Fixed: a short unpunctuated fragment now counts as unfinished |
+  | "What?" (one word) | "Color was the card I showed you before" | Fixed: a lone word counts as unfinished, except complete one-word replies ("Yes", "Stop") |
+  | "Can you read the word" | "On the sign?" | Not fixed: longer phrases without a question mark are left alone, because complete questions such as "Is the square blue" often arrive unpunctuated, and waiting on them would slow normal answers |
+  | "Which circle is bigger?" | "The red one or the blue one?" | Not fixed: the first part is a complete question; telling it apart needs intonation |
+  | "What did I show you first?" | "And what came after?" | Not fixed, same reason |
+
+  In these cases the agent recovers: the continuation interrupts its first words, and it then answers the whole question correctly ("The blue one is bigger"). The two fixes are covered by tests but not yet re-measured live.
+- **2 real errors, both about change over time, in the first run only.** "The shape is red" when it had just turned blue, and "the same red circle again" instead of a blue square. The small 2B model sometimes mixes up which of two side-by-side views is the current one. The same questions were answered correctly in the second run, and the main suite's `scene_change` and `two_views` passed 10 out of 10.
 
 ### Decision and remaining gap
 

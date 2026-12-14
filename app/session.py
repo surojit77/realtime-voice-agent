@@ -87,12 +87,29 @@ _OPENERS = {"now", "so", "okay", "ok", "well", "um", "uh", "hmm", "and", "but", 
             "hey", "alright", "right", "look", "listen", "wait", "actually", "and now", "so now", "okay so"}
 
 
+# One-word turns that are complete on their own.
+_ONE_WORD_REPLIES = {"yes", "no", "yeah", "yep", "nope", "stop", "thanks", "hello", "hi", "sure", "please",
+                     "why", "really", "great", "cool", "bye", "goodbye", "correct", "right", "wrong"}
+
+
+_SHORT_COMPLETE = {"thank you", "thanks a lot", "no thanks", "no thank you", "got it", "that's all", "never mind",
+                   "okay thanks", "ok thanks", "good job", "well done", "see you", "go on"}
+
+
 def looks_incomplete(text: str) -> bool:
     t = text.strip().lower()
     if not t:
         return False
     bare = " ".join(re.sub(r"[^\w\s']", " ", t).split())
     if bare in _OPENERS:
+        return True
+    words = bare.split()
+    # A lone word ("What?") or a short fragment the recogniser left unpunctuated ("What shape") is
+    # usually the start of a question cut by a pause. Longer unpunctuated phrases are left alone:
+    # complete questions such as "Is the square blue" often arrive without a question mark.
+    if len(words) == 1 and words[0] not in _ONE_WORD_REPLIES:
+        return True
+    if 2 <= len(words) <= 3 and t[-1] not in ".?!" and bare not in _SHORT_COMPLETE:
         return True
     if t[-1] in ".?!":
         return False
