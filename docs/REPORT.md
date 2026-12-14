@@ -14,7 +14,7 @@ The final benchmark ran on 13 December, with the server and benchmark client in 
 | Barge-in: voice paused | < 150 ms | 0.7–2.9 ms after the first frame of the interrupting speech (n = 10, final run); about 35 ms after its first sound, counting the 32 ms frame | Yes |
 | Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 10, final run); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
-| Visual-verbal accuracy | correct answers | 70/70 in the final 80-question run (Modal L4); 14/14 and 13/14 in the two Groq default runs (one real miss); synthetic test scenes | Yes |
+| Visual-verbal accuracy | correct answers | 70/70 in the final 80-question run and 48/48 on a second set of 24 different questions in four voices (Modal L4; 38/48 before a turn-taking fix); 14/14 and 13/14 in the two Groq default runs; synthetic test scenes | Yes |
 | Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
@@ -415,7 +415,9 @@ The main suite repeats 8 questions, so its accuracy says little about questions 
   | "Which circle is bigger?" | "The red one or the blue one?" | Not fixed: the first part is a complete question; telling it apart needs intonation |
   | "What did I show you first?" | "And what came after?" | Not fixed, same reason |
 
-  In these cases the agent recovers: the continuation interrupts its first words, and it then answers the whole question correctly ("The blue one is bigger"). The two fixes are covered by tests but not yet re-measured live.
+  In these cases the agent recovers: the continuation interrupts its first words, and it then answers the whole question correctly ("The blue one is bigger").
+
+**Rerun after the two fixes** (2 runs, same 24 questions and voices, [raw results](results/modal-l4-varied-2/)): **48 of 48 correct**, no question answered early, median TTFAB 450 ms (p95 543 ms), 36 of 48 answers under 500 ms. The unfixed patterns did not occur this time, most likely because the recogniser punctuated the pauses differently, so they can still happen. The slower median than the first varied run (300 ms) is not the fix: the voice's first audio took 130 ms against 48 ms (Deepgram's slow and fast phases), and the model's first word 166 against 125 ms. The fix only adds waiting time to very short fragments.
 - **2 real errors, both about change over time, in the first run only.** "The shape is red" when it had just turned blue, and "the same red circle again" instead of a blue square. The small 2B model sometimes mixes up which of two side-by-side views is the current one. The same questions were answered correctly in the second run, and the main suite's `scene_change` and `two_views` passed 10 out of 10.
 
 ### Decision and remaining gap
