@@ -378,7 +378,7 @@ The same Qwen3-VL-2B model ran on an NVIDIA L4 on Modal in US East (`deploy/moda
 
 | Run | Median | Mean | p95 | Fastest | Under 500 ms | Accuracy |
 | --- | --- | --- | --- | --- | --- | --- |
-| First | 480 ms | 464 ms | 537 ms | 280 ms | 15 of 21 | 18/21 |
+| First | 480 ms | 464 ms | 537 ms | 280 ms | 13 of 21 | 18/21 |
 | **After the end-of-turn fix** | **472 ms** | **452 ms** | **535 ms** | **285 ms** | **16 of 24** | **21/21** |
 
 Stage medians of the final run: transcript final 113 ms, the model's first word **111 ms** (against 220–399 ms on Kaggle's T4), phrase buffering 119 ms, voice first audio 130 ms. Starting on the transcript's first draft overlaps the transcript with the model, so the stages add up to more than the total. Slowest questions on average: `two_views` (536 ms, two views to read) and the reply before an interruption (521 ms); fastest `number_card` (318 ms).
