@@ -67,11 +67,14 @@ def _trim(x: np.ndarray, below_peak_db: float = 30.0, floor_db: float = -40.0, r
     return x[max(0, first - 1) * frame : min(n, last + 2) * frame]
 
 
-def _deepgram(text: str, key: str) -> np.ndarray:
+DEFAULT_VOICE = "aura-2-orion-en"
+
+
+def _deepgram(text: str, key: str, voice: str = DEFAULT_VOICE) -> np.ndarray:
     import httpx
 
     r = httpx.post(
-        "https://api.deepgram.com/v1/speak?model=aura-2-orion-en&encoding=linear16&sample_rate=16000",
+        f"https://api.deepgram.com/v1/speak?model={voice}&encoding=linear16&sample_rate=16000",
         headers={"Authorization": f"Token {key}", "Content-Type": "application/json"},
         json={"text": text}, timeout=30,
     )
@@ -91,15 +94,24 @@ def _espeak(text: str) -> np.ndarray:
         return _read_wav(Path(tmp.name).read_bytes())
 
 
-def prompt_pcm(text: str) -> bytes:
+def prompt_pcm(text: str, voice: str | None = None) -> bytes:
     key = os.environ.get("DEEPGRAM_API_KEY", "").strip()
     engine = "dg2" if key else "espeak2"  # "2": clips trimmed to the real voice onset
+    voice = voice or DEFAULT_VOICE
     CACHE.mkdir(exist_ok=True)
-    path = CACHE / f"{engine}-{hashlib.sha1(text.encode()).hexdigest()[:12]}.wav"
+    tag = "" if voice == DEFAULT_VOICE else f"-{voice}"  # keeps the original clips' cache names
+    path = CACHE / f"{engine}{tag}-{hashlib.sha1(text.encode()).hexdigest()[:12]}.wav"
     if path.exists():
         x = _read_wav(path.read_bytes())
     else:
-        x = _deepgram(text, key) if key else _espeak(text)
+        if key:
+            try:
+                x = _deepgram(text, key, voice)
+            except Exception as exc:  # unknown voice name etc.: fall back to the default speaker
+                print(f"   voice {voice} failed ({exc}); using {DEFAULT_VOICE}")
+                x = _deepgram(text, key)
+        else:
+            x = _espeak(text)
         x = _trim(x)
         with wave.open(str(path), "wb") as w:
             w.setnchannels(1)

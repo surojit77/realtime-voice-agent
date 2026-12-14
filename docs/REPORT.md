@@ -392,6 +392,19 @@ Stage medians of the final run: transcript final 113 ms, the model's first word 
 
 What changed from the 472 ms run: the timer fix took about 47 ms off phrase buffering, and Deepgram was in a faster phase (transcript 113 → 70 ms, voice 130 → 99 ms). The model's first word was slower (111 → 172 ms). Part of the 54 ms improvement is therefore the fix and part is Deepgram's hour-to-hour speed, as seen throughout this section.
 
+### A wider test set (`--suite varied`)
+
+The main suite repeats 8 questions, so its accuracy says little about questions it does not contain. A second suite has 24 different questions, each asked once per run in one of four other voices (Deepgram Aura Luna, Apollo, Helena and Orion):
+- counting, alone and among other shapes;
+- left/right, top/bottom and size comparison;
+- yes/no, with the object absent or present;
+- multi-word signs, a three-digit number, small white text on black, a long word and text colour;
+- dim lighting (35% brightness), low contrast, heavy noise and a dark background;
+- two questions that need no camera (general knowledge, arithmetic);
+- a colour memory across turns, a colour change while speaking, and the order of two views.
+
+Results are added below when measured.
+
 ### Decision and remaining gap
 
 The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice; they work for anyone with free API keys and no GPU. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The fastest measured setup is the self-hosted Qwen3-VL-2B on a Modal L4 (median 418 ms, 78 of 80 answers under 500 ms), which needs a GPU (Modal's free monthly credit covers about 35 hours on an L4).

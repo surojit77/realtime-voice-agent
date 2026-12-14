@@ -32,11 +32,19 @@ class Scene:
     color: str = "red"
     text: str | None = None
     text_color: str = "black"
+    # Varied-suite extras (defaults keep the original scenes unchanged):
+    items: tuple = ()               # extra shapes: (shape, color, x 0..1, y 0..1, radius px)
+    text_px: int | None = None      # font size; default 150 (short) or 90 (long)
+    brightness: float = 1.0         # < 1 = dim lighting
+    noise_level: float = 3.0        # pixel noise (standard deviation)
 
-    def render(self, jitter: int = 4, noise: float = 3.0) -> Image.Image:
+    def render(self, jitter: int = 4, noise: float | None = None) -> Image.Image:
+        noise = self.noise_level if noise is None else noise
         im = Image.new("RGB", (W, H), COLORS[self.bg])
         d = ImageDraw.Draw(im)
         dx, dy = random.randint(-jitter, jitter), random.randint(-jitter, jitter)
+        for shape, color, fx, fy, r in self.items:
+            _draw_shape(d, shape, COLORS[color], int(fx * W) + dx, int(fy * H) + dy, r)
         cx, cy = W // 2 + dx, H // 2 + dy
         c = COLORS[self.color]
         if self.shape == "circle":
@@ -49,10 +57,13 @@ class Scene:
             d.rounded_rectangle([cx - 140, cy - 180, cx + 140, cy + 180], radius=18, fill=c,
                                 outline=(30, 30, 30), width=4)
         if self.text:
-            f = _font(150 if len(self.text) <= 3 else 90)
+            f = _font(self.text_px or (150 if len(self.text) <= 3 else 90))
             box = d.textbbox((0, 0), self.text, font=f)
             tw, th = box[2] - box[0], box[3] - box[1]
             d.text((cx - tw / 2 - box[0], cy - th / 2 - box[1]), self.text, font=f, fill=COLORS[self.text_color])
+        if self.brightness != 1.0:
+            a = np.asarray(im, dtype=np.float32) * self.brightness
+            im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
         if noise:
             a = np.asarray(im, dtype=np.int16)
             a = a + np.random.normal(0, noise, a.shape).astype(np.int16)
@@ -66,6 +77,15 @@ class Scene:
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=quality)
         return buf.getvalue()
+
+
+def _draw_shape(d: ImageDraw.ImageDraw, shape: str, c, cx: int, cy: int, r: int) -> None:
+    if shape == "circle":
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=c)
+    elif shape == "square":
+        d.rectangle([cx - r, cy - r, cx + r, cy + r], fill=c)
+    elif shape == "triangle":
+        d.polygon([(cx, cy - r), (cx - r, cy + int(0.8 * r)), (cx + r, cy + int(0.8 * r))], fill=c)
 
 
 BLANK = Scene(bg="gray")

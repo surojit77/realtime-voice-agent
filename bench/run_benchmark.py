@@ -31,7 +31,7 @@ import numpy as np
 from websockets.asyncio.client import connect
 
 from .prompts import prompt_pcm
-from .scenarios import BY_ID, SCENARIOS, Scenario
+from .scenarios import BY_ID, SCENARIOS, SUITES, Scenario
 from .scenes import BLANK
 
 FRAME_BYTES = 1024  # 512 samples int16
@@ -175,7 +175,7 @@ class BenchClient:
         await asyncio.sleep(sc.lead_in_s)
         known_turns = set(self.turn_start)
         pauses_before = len(self.pauses)
-        pcm = prompt_pcm(sc.question)
+        pcm = prompt_pcm(sc.question, sc.voice)
         t_q = pc()
         first, last = self.speak(pcm)
         changers = [asyncio.create_task(self._scene_at(t_q + off, scene)) for off, scene in sc.timeline[1:]]
@@ -384,7 +384,7 @@ def markdown(summary: dict, results: list[dict], title: str) -> str:
 
 
 async def bench(args) -> None:
-    ids = [s.id for s in SCENARIOS] if args.scenarios == "all" else args.scenarios.split(",")
+    ids = [s.id for s in SUITES[args.suite]] if args.scenarios == "all" else args.scenarios.split(",")
     if args.compare_vision:
         variants = [("vision_strategy", v) for v in args.compare_vision.split(",")]
     elif args.compare_pipeline:
@@ -452,6 +452,8 @@ def main() -> None:
     ap.add_argument("--url", default="ws://localhost:8000/ws")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--scenarios", default="all")
+    ap.add_argument("--suite", default="main", choices=sorted(SUITES),
+                    help="main: the original 8 scenarios; varied: 24 different questions, pictures and speakers; all: both")
     ap.add_argument("--compare-vision", default="", help="e.g. adaptive,latest,uniform")
     ap.add_argument("--compare-pipeline", default="", help="e.g. stream,sequential")
     ap.add_argument("--compare-turn", default="", help="turn detection, e.g. vad,flux")

@@ -164,6 +164,7 @@ Every turn's stage timings are appended to `logs/turns.jsonl` and shown live in 
 ```bash
 python -m uvicorn app.main:app --port 8000                                     # terminal 1
 python -m bench.run_benchmark --runs 3 --gap 20                                # terminal 2: TTFAB, accuracy, barge-in
+python -m bench.run_benchmark --runs 1 --gap 2 --suite varied                   # 24 different questions, pictures and speakers
 python -m bench.run_benchmark --runs 2 --gap 20 --compare-pipeline stream,sequential
 python -m bench.run_benchmark --runs 2 --gap 20 --compare-vision adaptive,latest,uniform
 python -m bench.run_benchmark --runs 2 --gap 20 --compare-llm groq,gemini,race   # needs both keys
