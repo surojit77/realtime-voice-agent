@@ -121,15 +121,12 @@ Groq's free tier allows about 7,000 input tokens per minute, roughly 2 to 3 ques
 
 ### Running in the cloud (optional, lower latency)
 
-[docs/CODESPACES.md](docs/CODESPACES.md) runs the agent for free in a GitHub Codespace in US East,
-next to the APIs (the repository includes a `.devcontainer`; keys go in Codespaces secrets).
-[docs/MODAL.md](docs/MODAL.md) runs the self-hosted vision model on Modal (free monthly credits, an L4 GPU in US East, no waiting list): the alternative to the Kaggle notebook.
-[docs/AWS.md](docs/AWS.md) has two setups. The first runs the agent on a small US server next to the
-speech, vision and voice APIs, which works on the AWS Free plan. The second also runs an open vision
-model (Qwen3-VL through vLLM) on the same GPU machine, which removes the network hop and the
-rate limits of free APIs. Set `LOCAL_LLM_URL` to any OpenAI-compatible server (vLLM, llama.cpp,
-Ollama) to use a self-hosted model; `python scripts/check_providers.py --ping-only` measures how far
-you are from each service.
+- **Agent:** [docs/CODESPACES.md](docs/CODESPACES.md) runs the agent for free in a GitHub Codespace in US East, next to
+  the speech and voice APIs. The repository includes a `.devcontainer`, and keys go in Codespaces secrets.
+- **Self-hosted vision model (fastest results):** [docs/MODAL.md](docs/MODAL.md) runs Qwen3-VL-2B with vLLM on a Modal
+  L4 GPU in US East (free monthly credit). `deploy/kaggle/rtva_vision_server.ipynb` does the same on Kaggle's free T4.
+  Point the agent at any OpenAI-compatible server (vLLM, llama.cpp, Ollama) with `LOCAL_LLM_URL`.
+- `python scripts/check_providers.py --ping-only` measures how far you are from each service.
 
 ## 2. Architecture
 
