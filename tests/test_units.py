@@ -560,3 +560,9 @@ def test_short_unpunctuated_fragments_count_as_unfinished():
     assert not looks_incomplete("Which circle is bigger?")
     assert not looks_incomplete("Yes.")
     assert not looks_incomplete("Stop")
+
+
+def test_looks_incomplete_punctuation_only():
+    # The recogniser can return a transcript that is only punctuation; it must not crash.
+    for t in [",", ", ,", "...", "?", "-"]:
+        assert looks_incomplete(t) is False

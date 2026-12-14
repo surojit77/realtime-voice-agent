@@ -207,7 +207,7 @@ python -m bench.run_benchmark --runs 2 --gap 20 --compare-pipeline stream,sequen
 python -m bench.vad_eval
 ```
 
-`pytest` runs 38 tests, including end-to-end tests that start the server, ask a question and interrupt the reply over WebSocket, and connect over WebRTC. `docker compose up --build` builds a self-contained image (the Dockerfile was not built in the final test environment). For the self-hosted model, see `docs/MODAL.md`.
+`pytest` runs 39 tests, including end-to-end tests that start the server, ask a question and interrupt the reply over WebSocket, and connect over WebRTC. `docker compose up --build` builds a self-contained image (the Dockerfile was not built in the final test environment). For the self-hosted model, see `docs/MODAL.md`.
 
 ## 9. Limitations of the first benchmark
 

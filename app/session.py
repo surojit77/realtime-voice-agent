@@ -101,6 +101,8 @@ def looks_incomplete(text: str) -> bool:
     if not t:
         return False
     bare = " ".join(re.sub(r"[^\w\s']", " ", t).split())
+    if not bare:  # punctuation only, e.g. ","
+        return False
     if bare in _OPENERS:
         return True
     words = bare.split()

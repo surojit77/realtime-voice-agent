@@ -293,7 +293,7 @@ app/
 web/                      browser client: WebSocket or WebRTC, AudioWorklets, level meter, latency history, metrics export
 bench/                    benchmark client, scenarios, synthetic scenes, VAD evaluation, charts
 scripts/                  model download, provider self-check
-tests/                    38 tests, including end-to-end mock tests over WebSocket (question + barge-in) and WebRTC
+tests/                    39 tests, including end-to-end mock tests over WebSocket (question + barge-in) and WebRTC
 docs/                     report, demo script, measured results
 ```
 
