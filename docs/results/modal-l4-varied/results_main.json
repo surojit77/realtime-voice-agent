@@ -1,0 +1,1714 @@
+{
+  "summary": {
+    "ttfab_ms": {
+      "n": 40,
+      "mean": 308.3,
+      "p50": 300.0,
+      "p90": 350.0,
+      "p95": 378.9,
+      "min": 159.1,
+      "max": 444.5
+    },
+    "ttfab_vad_ms": {
+      "n": 40,
+      "mean": 309.1,
+      "p50": 301.9,
+      "p90": 347.3,
+      "p95": 355.5,
+      "min": 272.2,
+      "max": 380.8
+    },
+    "ttfab_under_500ms": 1.0,
+    "barge_pause_ms": {
+      "n": 0
+    },
+    "barge_pause_vad_ms": {
+      "n": 0
+    },
+    "barge_in_ms": {
+      "n": 0
+    },
+    "barge_in_vad_ms": {
+      "n": 0
+    },
+    "barge_in_server_cancel_ms": {
+      "n": 8,
+      "mean": 0.2,
+      "p50": 0.2,
+      "p90": 0.2,
+      "p95": 0.3,
+      "min": 0.1,
+      "max": 0.3
+    },
+    "accuracy": 0.792,
+    "false_pauses": 10,
+    "stages_ms": {
+      "asr_final_ms": {
+        "n": 48,
+        "mean": 66.1,
+        "p50": 61.6,
+        "p90": 88.1,
+        "p95": 96.1,
+        "min": 44.7,
+        "max": 120.0
+      },
+      "eou_commit_ms": {
+        "n": 48,
+        "mean": 220.4,
+        "p50": 220.4,
+        "p90": 221.0,
+        "p95": 221.4,
+        "min": 219.3,
+        "max": 222.3
+      },
+      "run_start_ms": {
+        "n": 48,
+        "mean": 57.6,
+        "p50": 56.2,
+        "p90": 85.7,
+        "p95": 89.0,
+        "min": 31.7,
+        "max": 97.5
+      },
+      "vision_select_ms": {
+        "n": 48,
+        "mean": 9.5,
+        "p50": 4.1,
+        "p90": 26.4,
+        "p95": 29.7,
+        "min": 0.2,
+        "max": 33.3
+      },
+      "llm_ttft_ms": {
+        "n": 48,
+        "mean": 129.6,
+        "p50": 125.1,
+        "p90": 154.7,
+        "p95": 170.4,
+        "min": 105.7,
+        "max": 195.9
+      },
+      "first_phrase_ms": {
+        "n": 48,
+        "mean": 257.9,
+        "p50": 251.3,
+        "p90": 299.0,
+        "p95": 302.0,
+        "min": 223.4,
+        "max": 332.4
+      },
+      "tts_ttfb_ms": {
+        "n": 48,
+        "mean": 49.2,
+        "p50": 48.4,
+        "p90": 54.6,
+        "p95": 57.7,
+        "min": 41.2,
+        "max": 64.3
+      },
+      "ttfab_server_ms": {
+        "n": 48,
+        "mean": 307.1,
+        "p50": 301.3,
+        "p90": 347.1,
+        "p95": 352.9,
+        "min": 271.5,
+        "max": 379.4
+      },
+      "images": {
+        "n": 48,
+        "mean": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "p95": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      }
+    },
+    "errors": [
+      "v_top_shape: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_bigger: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_read_small: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_top_shape: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_bigger: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_read_small: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_mem_color_recall: agent answered before the question ended (mid-utterance pause > EOU)",
+      "v_order: agent answered before the question ended (mid-utterance pause > EOU)"
+    ],
+    "server_config": {
+      "asr": "deepgram",
+      "llm": "local:Qwen/Qwen3-VL-2B-Instruct",
+      "tts": "deepgram",
+      "vad": "silero",
+      "turn_detection": "vad",
+      "vision_strategy": "adaptive",
+      "pipeline": "stream",
+      "speculative": true,
+      "speculate_on_interim": true,
+      "eou_silence_ms": 220
+    },
+    "vision_stats": {
+      "type": "vision_stats",
+      "frames_in": 1058,
+      "keyframes": 112,
+      "keyframe_ratio": 0.106,
+      "compute_saving": 0.894,
+      "retention": 0.916,
+      "images_sent": 84,
+      "naive_images": 708,
+      "image_saving": 0.881,
+      "image_kb_sent": 341.0,
+      "avg_analyze_ms": 1.148,
+      "fps_target": 1.5
+    },
+    "rtt_ms": {
+      "n": 194,
+      "mean": 17.0,
+      "p50": 0.5,
+      "p90": 0.9,
+      "p95": 1.6,
+      "min": 0.3,
+      "max": 2594.1
+    },
+    "runs": 2,
+    "accuracy_n": 48
+  },
+  "results": [
+    {
+      "scenario": "v_count_circles",
+      "tests": "counting",
+      "turn": 2,
+      "false_starts": 0,
+      "ttfab_ms": 356.2,
+      "ttfab_vad_ms": 356.2,
+      "vad_eos_offset_ms": 0,
+      "reply": "I can see three circles.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 71.1,
+        "eou_commit_ms": 221.0,
+        "run_start_ms": 71.2,
+        "vision_select_ms": 0.4,
+        "llm_ttft_ms": 173.8,
+        "first_phrase_ms": 307.0,
+        "tts_ttfb_ms": 47.3,
+        "ttfab_server_ms": 354.3,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 281,
+          "completion_tokens": 7
+        },
+        "barge_in": null,
+        "user_text": "How many circles can you see?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_count_squares",
+      "tests": "counting",
+      "turn": 4,
+      "false_starts": 0,
+      "ttfab_ms": 335.4,
+      "ttfab_vad_ms": 335.4,
+      "vad_eos_offset_ms": 0,
+      "reply": "There are two squares.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 87.3,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 87.4,
+        "vision_select_ms": 18.9,
+        "llm_ttft_ms": 124.2,
+        "first_phrase_ms": 291.9,
+        "tts_ttfb_ms": 42.8,
+        "ttfab_server_ms": 334.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 302,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "How many squares are there"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_count_mixed",
+      "tests": "counting among distractors",
+      "turn": 6,
+      "false_starts": 0,
+      "ttfab_ms": 288.9,
+      "ttfab_vad_ms": 288.9,
+      "vad_eos_offset_ms": 0,
+      "reply": "I see one triangle.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 55.6,
+        "eou_commit_ms": 219.7,
+        "run_start_ms": 55.7,
+        "vision_select_ms": 1.6,
+        "llm_ttft_ms": 122.7,
+        "first_phrase_ms": 241.2,
+        "tts_ttfb_ms": 46.6,
+        "ttfab_server_ms": 287.8,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 324,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "How many triangles do you see?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_left_color",
+      "tests": "left/right",
+      "turn": 8,
+      "false_starts": 0,
+      "ttfab_ms": 280.7,
+      "ttfab_vad_ms": 280.7,
+      "vad_eos_offset_ms": 0,
+      "reply": "The shape on the left is red.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 52.6,
+        "eou_commit_ms": 221.1,
+        "run_start_ms": 52.7,
+        "vision_select_ms": 4.0,
+        "llm_ttft_ms": 117.0,
+        "first_phrase_ms": 235.1,
+        "tts_ttfb_ms": 45.0,
+        "ttfab_server_ms": 280.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 348,
+          "completion_tokens": 9
+        },
+        "barge_in": null,
+        "user_text": "What color is the shape on the left?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_which_side",
+      "tests": "left/right",
+      "turn": 9,
+      "false_starts": 0,
+      "ttfab_ms": 286.6,
+      "ttfab_vad_ms": 286.6,
+      "vad_eos_offset_ms": 0,
+      "reply": "The triangle is on the right side of the picture.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 62.7,
+        "eou_commit_ms": 222.3,
+        "run_start_ms": 32.7,
+        "vision_select_ms": 33.3,
+        "llm_ttft_ms": 111.2,
+        "first_phrase_ms": 238.4,
+        "tts_ttfb_ms": 43.5,
+        "ttfab_server_ms": 281.9,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 376,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "Which side of the picture is the triangle on?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_top_shape",
+      "tests": "top/bottom",
+      "turn": 10,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "I",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 102.8,
+        "eou_commit_ms": 220.9,
+        "run_start_ms": 33.0,
+        "vision_select_ms": 30.4,
+        "llm_ttft_ms": 130.8,
+        "first_phrase_ms": 254.8,
+        "tts_ttfb_ms": 51.3,
+        "ttfab_server_ms": 306.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 399,
+          "completion_tokens": 9
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 32.3,
+          "detect_to_cancel_ms": 0.2,
+          "generation_stopped_ms": 0.5,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.4,
+          "pause_lead_ms": 64.0,
+          "onset_seq": 1511
+        },
+        "user_text": "What shape"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_bigger",
+      "tests": "size comparison",
+      "turn": 16,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "T",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 62.6,
+        "eou_commit_ms": 220.8,
+        "run_start_ms": 62.7,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 111.6,
+        "first_phrase_ms": 236.5,
+        "tts_ttfb_ms": 54.2,
+        "ttfab_server_ms": 290.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 446,
+          "completion_tokens": 7
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 32.2,
+          "detect_to_cancel_ms": 0.2,
+          "generation_stopped_ms": 0.4,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.5,
+          "pause_lead_ms": 31.7,
+          "onset_seq": 1702
+        },
+        "user_text": "Which circle is bigger?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_yesno_no",
+      "tests": "yes/no, absent object",
+      "turn": 20,
+      "false_starts": 0,
+      "ttfab_ms": 444.5,
+      "ttfab_vad_ms": 380.8,
+      "vad_eos_offset_ms": 64,
+      "reply": "No, there is no triangle in the picture.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 73.2,
+        "eou_commit_ms": 221.4,
+        "run_start_ms": 73.3,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 195.9,
+        "first_phrase_ms": 332.4,
+        "tts_ttfb_ms": 47.0,
+        "ttfab_server_ms": 379.4,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 473,
+          "completion_tokens": 11
+        },
+        "barge_in": null,
+        "user_text": "Is there a triangle in the picture"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_yesno_yes",
+      "tests": "yes/no, present attribute",
+      "turn": 21,
+      "false_starts": 0,
+      "ttfab_ms": 286.3,
+      "ttfab_vad_ms": 286.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "Yes, the square is blue.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 67.2,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 33.1,
+        "vision_select_ms": 23.8,
+        "llm_ttft_ms": 121.7,
+        "first_phrase_ms": 238.8,
+        "tts_ttfb_ms": 46.8,
+        "ttfab_server_ms": 285.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 477,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "Is the square blue"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_read_sign",
+      "tests": "multi-word text",
+      "turn": 22,
+      "false_starts": 0,
+      "ttfab_ms": 272.3,
+      "ttfab_vad_ms": 272.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "The sign says \"OPEN 24 HOURS\".",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 48.9,
+        "eou_commit_ms": 219.6,
+        "run_start_ms": 31.7,
+        "vision_select_ms": 25.0,
+        "llm_ttft_ms": 107.0,
+        "first_phrase_ms": 223.4,
+        "tts_ttfb_ms": 48.2,
+        "ttfab_server_ms": 271.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 478,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "What does the sign say?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_read_digits",
+      "tests": "multi-digit number",
+      "turn": 24,
+      "false_starts": 0,
+      "ttfab_ms": 319.9,
+      "ttfab_vad_ms": 287.6,
+      "vad_eos_offset_ms": 32,
+      "reply": "The number on the card is 305.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 58.1,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 58.3,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 115.8,
+        "first_phrase_ms": 239.7,
+        "tts_ttfb_ms": 47.0,
+        "ttfab_server_ms": 286.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 480,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "What is the number on the card?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_read_small",
+      "tests": "small text on a dark background",
+      "turn": 25,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 71.0,
+        "eou_commit_ms": 219.4,
+        "run_start_ms": 71.2,
+        "vision_select_ms": 0.2,
+        "llm_ttft_ms": 118.7,
+        "first_phrase_ms": 250.5,
+        "tts_ttfb_ms": 45.6,
+        "ttfab_server_ms": 296.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 476,
+          "completion_tokens": 9
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 34.3,
+          "detect_to_cancel_ms": 0.2,
+          "generation_stopped_ms": 0.5,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.5,
+          "pause_lead_ms": 33.8,
+          "onset_seq": 3003
+        },
+        "user_text": "Can you read the word?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_read_long",
+      "tests": "long word",
+      "turn": 29,
+      "false_starts": 0,
+      "ttfab_ms": 276.5,
+      "ttfab_vad_ms": 276.5,
+      "vad_eos_offset_ms": 0,
+      "reply": "The word written is \"WATERMELON\".",
+      "false_pauses": 1,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 59.2,
+        "eou_commit_ms": 219.7,
+        "run_start_ms": 59.3,
+        "vision_select_ms": 3.3,
+        "llm_ttft_ms": 108.6,
+        "first_phrase_ms": 231.8,
+        "tts_ttfb_ms": 44.0,
+        "ttfab_server_ms": 275.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 487,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "What word is written here?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_text_color",
+      "tests": "text colour",
+      "turn": 30,
+      "false_starts": 0,
+      "ttfab_ms": 304.3,
+      "ttfab_vad_ms": 304.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "The letters are green.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 54.5,
+        "eou_commit_ms": 220.3,
+        "run_start_ms": 32.1,
+        "vision_select_ms": 29.1,
+        "llm_ttft_ms": 133.4,
+        "first_phrase_ms": 254.9,
+        "tts_ttfb_ms": 48.7,
+        "ttfab_server_ms": 303.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 490,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color are the letters?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_dim",
+      "tests": "dim lighting",
+      "turn": 31,
+      "false_starts": 0,
+      "ttfab_ms": 159.1,
+      "ttfab_vad_ms": 286.5,
+      "vad_eos_offset_ms": -128,
+      "reply": "You are holding up a triangle.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 54.5,
+        "eou_commit_ms": 220.1,
+        "run_start_ms": 33.1,
+        "vision_select_ms": 25.3,
+        "llm_ttft_ms": 114.5,
+        "first_phrase_ms": 233.6,
+        "tts_ttfb_ms": 52.3,
+        "ttfab_server_ms": 285.8,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 488,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "What shape am I holding up?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_low_contrast",
+      "tests": "low contrast",
+      "turn": 33,
+      "false_starts": 0,
+      "ttfab_ms": 332.0,
+      "ttfab_vad_ms": 332.0,
+      "vad_eos_offset_ms": 0,
+      "reply": "A circle is in front of the camera.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 73.6,
+        "eou_commit_ms": 219.7,
+        "run_start_ms": 73.7,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 140.5,
+        "first_phrase_ms": 278.2,
+        "tts_ttfb_ms": 53.1,
+        "ttfab_server_ms": 331.3,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 487,
+          "completion_tokens": 10
+        },
+        "barge_in": null,
+        "user_text": "What shape is in front of the camera?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_noisy",
+      "tests": "heavy noise",
+      "turn": 34,
+      "false_starts": 0,
+      "ttfab_ms": 248.2,
+      "ttfab_vad_ms": 280.3,
+      "vad_eos_offset_ms": -32,
+      "reply": "The shape is purple.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 120.0,
+        "eou_commit_ms": 220.3,
+        "run_start_ms": 32.5,
+        "vision_select_ms": 28.8,
+        "llm_ttft_ms": 113.9,
+        "first_phrase_ms": 235.1,
+        "tts_ttfb_ms": 44.4,
+        "ttfab_server_ms": 279.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 491,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is this shape?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_dark_bg",
+      "tests": "dark background",
+      "turn": 36,
+      "false_starts": 0,
+      "ttfab_ms": 285.9,
+      "ttfab_vad_ms": 285.9,
+      "vad_eos_offset_ms": 0,
+      "reply": "The circle is yellow.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 50.4,
+        "eou_commit_ms": 220.6,
+        "run_start_ms": 50.4,
+        "vision_select_ms": 6.5,
+        "llm_ttft_ms": 111.8,
+        "first_phrase_ms": 229.5,
+        "tts_ttfb_ms": 55.6,
+        "ttfab_server_ms": 285.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 485,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is the circle?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_capital",
+      "tests": "general knowledge, no visual",
+      "turn": 38,
+      "false_starts": 0,
+      "ttfab_ms": 292.7,
+      "ttfab_vad_ms": 292.7,
+      "vad_eos_offset_ms": 0,
+      "reply": "The capital of France is Paris.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 51.4,
+        "eou_commit_ms": 220.0,
+        "run_start_ms": 51.5,
+        "vision_select_ms": 4.8,
+        "llm_ttft_ms": 116.9,
+        "first_phrase_ms": 233.5,
+        "tts_ttfb_ms": 58.6,
+        "ttfab_server_ms": 292.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 478,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "What is the capital of France?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_math",
+      "tests": "arithmetic, no visual",
+      "turn": 39,
+      "false_starts": 0,
+      "ttfab_ms": 289.8,
+      "ttfab_vad_ms": 289.8,
+      "vad_eos_offset_ms": 0,
+      "reply": "Seven plus five is twelve.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 77.9,
+        "eou_commit_ms": 220.3,
+        "run_start_ms": 33.4,
+        "vision_select_ms": 23.6,
+        "llm_ttft_ms": 119.1,
+        "first_phrase_ms": 236.3,
+        "tts_ttfb_ms": 52.9,
+        "ttfab_server_ms": 289.2,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 477,
+          "completion_tokens": 7
+        },
+        "barge_in": null,
+        "user_text": "What is seven plus five?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_mem_color_set",
+      "tests": "sets up a colour memory",
+      "turn": 41,
+      "false_starts": 0,
+      "ttfab_ms": 337.7,
+      "ttfab_vad_ms": 337.7,
+      "vad_eos_offset_ms": 0,
+      "reply": "The card is green.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 68.8,
+        "eou_commit_ms": 220.3,
+        "run_start_ms": 68.9,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 157.3,
+        "first_phrase_ms": 290.4,
+        "tts_ttfb_ms": 46.6,
+        "ttfab_server_ms": 337.0,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 470,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "Please remember the color of this card."
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_mem_color_recall",
+      "tests": "colour memory across turns",
+      "turn": 43,
+      "false_starts": 0,
+      "ttfab_ms": 349.3,
+      "ttfab_vad_ms": 349.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "The card was green.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 83.0,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 83.1,
+        "vision_select_ms": 19.4,
+        "llm_ttft_ms": 139.0,
+        "first_phrase_ms": 302.0,
+        "tts_ttfb_ms": 46.7,
+        "ttfab_server_ms": 348.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 607,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What? Color was the card I showed you before?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_color_change",
+      "tests": "recency: colour changed while speaking",
+      "turn": 45,
+      "false_starts": 0,
+      "ttfab_ms": 311.5,
+      "ttfab_vad_ms": 311.5,
+      "vad_eos_offset_ms": 0,
+      "reply": "The shape is red.",
+      "false_pauses": 0,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 65.3,
+        "eou_commit_ms": 220.9,
+        "run_start_ms": 65.7,
+        "vision_select_ms": 0.7,
+        "llm_ttft_ms": 137.4,
+        "first_phrase_ms": 265.8,
+        "tts_ttfb_ms": 44.9,
+        "ttfab_server_ms": 310.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 470,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "Color is the shape right now?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_order",
+      "tests": "order of two views",
+      "turn": 47,
+      "false_starts": 0,
+      "ttfab_ms": 302.0,
+      "ttfab_vad_ms": 302.0,
+      "vad_eos_offset_ms": 0,
+      "reply": "You showed me a red circle first. After that, you showed me the same red circle again.",
+      "false_pauses": 0,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 51.1,
+        "eou_commit_ms": 220.0,
+        "run_start_ms": 51.2,
+        "vision_select_ms": 14.6,
+        "llm_ttft_ms": 126.0,
+        "first_phrase_ms": 252.1,
+        "tts_ttfb_ms": 49.3,
+        "ttfab_server_ms": 301.4,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 611,
+          "completion_tokens": 21
+        },
+        "barge_in": null,
+        "user_text": "What did I show you first? And what came after?"
+      },
+      "run": 1
+    },
+    {
+      "scenario": "v_count_circles",
+      "tests": "counting",
+      "turn": 49,
+      "false_starts": 0,
+      "ttfab_ms": 272.7,
+      "ttfab_vad_ms": 272.7,
+      "vad_eos_offset_ms": 0,
+      "reply": "I can see three circles.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 56.5,
+        "eou_commit_ms": 219.6,
+        "run_start_ms": 56.6,
+        "vision_select_ms": 0.9,
+        "llm_ttft_ms": 113.3,
+        "first_phrase_ms": 230.8,
+        "tts_ttfb_ms": 41.2,
+        "ttfab_server_ms": 272.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 281,
+          "completion_tokens": 7
+        },
+        "barge_in": null,
+        "user_text": "How many circles can you see?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_count_squares",
+      "tests": "counting",
+      "turn": 51,
+      "false_starts": 0,
+      "ttfab_ms": 347.1,
+      "ttfab_vad_ms": 347.1,
+      "vad_eos_offset_ms": 0,
+      "reply": "There are two squares.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 97.4,
+        "eou_commit_ms": 219.6,
+        "run_start_ms": 97.5,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 140.3,
+        "first_phrase_ms": 300.0,
+        "tts_ttfb_ms": 46.4,
+        "ttfab_server_ms": 346.4,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 303,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "How many squares are there?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_count_mixed",
+      "tests": "counting among distractors",
+      "turn": 52,
+      "false_starts": 0,
+      "ttfab_ms": 296.8,
+      "ttfab_vad_ms": 296.8,
+      "vad_eos_offset_ms": 0,
+      "reply": "I see one triangle.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 61.9,
+        "eou_commit_ms": 220.6,
+        "run_start_ms": 32.8,
+        "vision_select_ms": 24.4,
+        "llm_ttft_ms": 127.2,
+        "first_phrase_ms": 245.2,
+        "tts_ttfb_ms": 50.9,
+        "ttfab_server_ms": 296.1,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 325,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "How many triangles do you see?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_left_color",
+      "tests": "left/right",
+      "turn": 54,
+      "false_starts": 0,
+      "ttfab_ms": 329.1,
+      "ttfab_vad_ms": 329.1,
+      "vad_eos_offset_ms": 0,
+      "reply": "The shape on the left is red.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 51.0,
+        "eou_commit_ms": 220.3,
+        "run_start_ms": 51.1,
+        "vision_select_ms": 5.8,
+        "llm_ttft_ms": 146.2,
+        "first_phrase_ms": 263.8,
+        "tts_ttfb_ms": 64.3,
+        "ttfab_server_ms": 328.2,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 349,
+          "completion_tokens": 9
+        },
+        "barge_in": null,
+        "user_text": "What color is the shape on the left?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_which_side",
+      "tests": "left/right",
+      "turn": 56,
+      "false_starts": 0,
+      "ttfab_ms": 301.8,
+      "ttfab_vad_ms": 301.8,
+      "vad_eos_offset_ms": 0,
+      "reply": "The triangle is on the right side of the picture.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 59.7,
+        "eou_commit_ms": 220.2,
+        "run_start_ms": 60.0,
+        "vision_select_ms": 0.4,
+        "llm_ttft_ms": 129.6,
+        "first_phrase_ms": 252.6,
+        "tts_ttfb_ms": 48.5,
+        "ttfab_server_ms": 301.2,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 377,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "Which side of the picture is the triangle on?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_top_shape",
+      "tests": "top/bottom",
+      "turn": 57,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "I",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 54.5,
+        "eou_commit_ms": 219.9,
+        "run_start_ms": 54.6,
+        "vision_select_ms": 0.8,
+        "llm_ttft_ms": 114.5,
+        "first_phrase_ms": 230.4,
+        "tts_ttfb_ms": 43.2,
+        "ttfab_server_ms": 273.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 400,
+          "completion_tokens": 9
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 33.1,
+          "detect_to_cancel_ms": 0.3,
+          "generation_stopped_ms": 0.6,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.4,
+          "pause_lead_ms": 65.7,
+          "onset_seq": 7714
+        },
+        "user_text": "What shape"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_bigger",
+      "tests": "size comparison",
+      "turn": 63,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "T",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 44.7,
+        "eou_commit_ms": 219.7,
+        "run_start_ms": 44.7,
+        "vision_select_ms": 15.1,
+        "llm_ttft_ms": 105.7,
+        "first_phrase_ms": 226.0,
+        "tts_ttfb_ms": 52.7,
+        "ttfab_server_ms": 278.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 446,
+          "completion_tokens": 7
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 32.4,
+          "detect_to_cancel_ms": 0.2,
+          "generation_stopped_ms": 0.6,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.4,
+          "pause_lead_ms": 96.0,
+          "onset_seq": 7906
+        },
+        "user_text": "Which circle is bigger?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_yesno_no",
+      "tests": "yes/no, absent object",
+      "turn": 67,
+      "false_starts": 0,
+      "ttfab_ms": 378.5,
+      "ttfab_vad_ms": 314.4,
+      "vad_eos_offset_ms": 64,
+      "reply": "No, there is no triangle in the picture.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 76.7,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 76.7,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 127.1,
+        "first_phrase_ms": 265.8,
+        "tts_ttfb_ms": 47.8,
+        "ttfab_server_ms": 313.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 474,
+          "completion_tokens": 11
+        },
+        "barge_in": null,
+        "user_text": "Is there a triangle in the picture?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_yesno_yes",
+      "tests": "yes/no, present attribute",
+      "turn": 69,
+      "false_starts": 0,
+      "ttfab_ms": 291.5,
+      "ttfab_vad_ms": 291.5,
+      "vad_eos_offset_ms": 0,
+      "reply": "Yes, the square is blue.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 48.1,
+        "eou_commit_ms": 220.7,
+        "run_start_ms": 48.2,
+        "vision_select_ms": 8.7,
+        "llm_ttft_ms": 120.0,
+        "first_phrase_ms": 238.8,
+        "tts_ttfb_ms": 52.1,
+        "ttfab_server_ms": 290.9,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 478,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "Is the square blue?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_read_sign",
+      "tests": "multi-word text",
+      "turn": 72,
+      "false_starts": 0,
+      "ttfab_ms": 272.2,
+      "ttfab_vad_ms": 272.2,
+      "vad_eos_offset_ms": 0,
+      "reply": "Yes, the sign says \"OPEN 24 HOURS\".",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 53.2,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 53.2,
+        "vision_select_ms": 3.8,
+        "llm_ttft_ms": 107.1,
+        "first_phrase_ms": 225.6,
+        "tts_ttfb_ms": 45.9,
+        "ttfab_server_ms": 271.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 480,
+          "completion_tokens": 14
+        },
+        "barge_in": null,
+        "user_text": "What? Does the sign say?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_read_digits",
+      "tests": "multi-digit number",
+      "turn": 74,
+      "false_starts": 0,
+      "ttfab_ms": 386.9,
+      "ttfab_vad_ms": 355.5,
+      "vad_eos_offset_ms": 32,
+      "reply": "The number on the card is 305.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 84.9,
+        "eou_commit_ms": 220.2,
+        "run_start_ms": 85.0,
+        "vision_select_ms": 11.6,
+        "llm_ttft_ms": 141.0,
+        "first_phrase_ms": 298.6,
+        "tts_ttfb_ms": 56.1,
+        "ttfab_server_ms": 354.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 594,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "What is the number on the card?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_read_small",
+      "tests": "small text on a dark background",
+      "turn": 75,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "Y",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 61.4,
+        "eou_commit_ms": 219.3,
+        "run_start_ms": 32.6,
+        "vision_select_ms": 24.0,
+        "llm_ttft_ms": 136.3,
+        "first_phrase_ms": 253.7,
+        "tts_ttfb_ms": 52.0,
+        "ttfab_server_ms": 305.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 479,
+          "completion_tokens": 9
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 31.7,
+          "detect_to_cancel_ms": 0.2,
+          "generation_stopped_ms": 0.4,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.4,
+          "pause_lead_ms": 31.3,
+          "onset_seq": 9228
+        },
+        "user_text": "Can you read the word"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_read_long",
+      "tests": "long word",
+      "turn": 79,
+      "false_starts": 0,
+      "ttfab_ms": 280.0,
+      "ttfab_vad_ms": 280.0,
+      "vad_eos_offset_ms": 0,
+      "reply": "The word written is \"WATERMELON\".",
+      "false_pauses": 1,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 54.0,
+        "eou_commit_ms": 219.8,
+        "run_start_ms": 54.1,
+        "vision_select_ms": 4.2,
+        "llm_ttft_ms": 109.9,
+        "first_phrase_ms": 228.0,
+        "tts_ttfb_ms": 51.3,
+        "ttfab_server_ms": 279.3,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 491,
+          "completion_tokens": 12
+        },
+        "barge_in": null,
+        "user_text": "What word is written here?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_text_color",
+      "tests": "text colour",
+      "turn": 81,
+      "false_starts": 0,
+      "ttfab_ms": 292.3,
+      "ttfab_vad_ms": 292.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "The letters are green.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 61.4,
+        "eou_commit_ms": 220.5,
+        "run_start_ms": 33.1,
+        "vision_select_ms": 30.0,
+        "llm_ttft_ms": 115.1,
+        "first_phrase_ms": 239.7,
+        "tts_ttfb_ms": 52.0,
+        "ttfab_server_ms": 291.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 494,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color are the letters?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_dim",
+      "tests": "dim lighting",
+      "turn": 83,
+      "false_starts": 0,
+      "ttfab_ms": 285.6,
+      "ttfab_vad_ms": 318.0,
+      "vad_eos_offset_ms": -32,
+      "reply": "You are holding up a triangle.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 89.8,
+        "eou_commit_ms": 220.9,
+        "run_start_ms": 89.8,
+        "vision_select_ms": 0.8,
+        "llm_ttft_ms": 115.1,
+        "first_phrase_ms": 266.0,
+        "tts_ttfb_ms": 51.3,
+        "ttfab_server_ms": 317.4,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 492,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "What shape am I holding up?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_low_contrast",
+      "tests": "low contrast",
+      "turn": 85,
+      "false_starts": 0,
+      "ttfab_ms": 288.3,
+      "ttfab_vad_ms": 288.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "A circle is in front of the camera.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 59.9,
+        "eou_commit_ms": 221.4,
+        "run_start_ms": 60.0,
+        "vision_select_ms": 5.6,
+        "llm_ttft_ms": 118.4,
+        "first_phrase_ms": 243.4,
+        "tts_ttfb_ms": 44.1,
+        "ttfab_server_ms": 287.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 490,
+          "completion_tokens": 10
+        },
+        "barge_in": null,
+        "user_text": "What shape is in front of the camera?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_noisy",
+      "tests": "heavy noise",
+      "turn": 87,
+      "false_starts": 0,
+      "ttfab_ms": 298.1,
+      "ttfab_vad_ms": 329.4,
+      "vad_eos_offset_ms": -32,
+      "reply": "The shape is purple.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 87.2,
+        "eou_commit_ms": 220.4,
+        "run_start_ms": 87.2,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 126.6,
+        "first_phrase_ms": 275.5,
+        "tts_ttfb_ms": 53.2,
+        "ttfab_server_ms": 328.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 493,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is this shape?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_dark_bg",
+      "tests": "dark background",
+      "turn": 89,
+      "false_starts": 0,
+      "ttfab_ms": 322.3,
+      "ttfab_vad_ms": 322.3,
+      "vad_eos_offset_ms": 0,
+      "reply": "The circle is yellow.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 65.9,
+        "eou_commit_ms": 220.0,
+        "run_start_ms": 65.9,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 143.7,
+        "first_phrase_ms": 271.9,
+        "tts_ttfb_ms": 49.7,
+        "ttfab_server_ms": 321.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 484,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is the circle?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_capital",
+      "tests": "general knowledge, no visual",
+      "turn": 91,
+      "false_starts": 0,
+      "ttfab_ms": 319.7,
+      "ttfab_vad_ms": 319.7,
+      "vad_eos_offset_ms": 0,
+      "reply": "The capital of France is Paris.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 58.3,
+        "eou_commit_ms": 221.5,
+        "run_start_ms": 58.3,
+        "vision_select_ms": 0.4,
+        "llm_ttft_ms": 153.6,
+        "first_phrase_ms": 273.8,
+        "tts_ttfb_ms": 44.9,
+        "ttfab_server_ms": 318.7,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 477,
+          "completion_tokens": 8
+        },
+        "barge_in": null,
+        "user_text": "What is the capital of France?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_math",
+      "tests": "arithmetic, no visual",
+      "turn": 93,
+      "false_starts": 0,
+      "ttfab_ms": 344.0,
+      "ttfab_vad_ms": 344.0,
+      "vad_eos_offset_ms": 0,
+      "reply": "Seven plus five is twelve.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 63.7,
+        "eou_commit_ms": 220.7,
+        "run_start_ms": 63.8,
+        "vision_select_ms": 0.4,
+        "llm_ttft_ms": 175.7,
+        "first_phrase_ms": 301.9,
+        "tts_ttfb_ms": 41.5,
+        "ttfab_server_ms": 343.4,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 476,
+          "completion_tokens": 7
+        },
+        "barge_in": null,
+        "user_text": "What is seven plus five?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_mem_color_set",
+      "tests": "sets up a colour memory",
+      "turn": 95,
+      "false_starts": 0,
+      "ttfab_ms": 340.1,
+      "ttfab_vad_ms": 340.1,
+      "vad_eos_offset_ms": 0,
+      "reply": "The card is green.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 70.5,
+        "eou_commit_ms": 220.6,
+        "run_start_ms": 70.6,
+        "vision_select_ms": 0.3,
+        "llm_ttft_ms": 164.0,
+        "first_phrase_ms": 297.4,
+        "tts_ttfb_ms": 42.0,
+        "ttfab_server_ms": 339.4,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 470,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "Please remember the color of this card."
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_mem_color_recall",
+      "tests": "colour memory across turns",
+      "turn": 96,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "T",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 46.4,
+        "eou_commit_ms": 219.8,
+        "run_start_ms": 46.5,
+        "vision_select_ms": 8.3,
+        "llm_ttft_ms": 130.3,
+        "first_phrase_ms": 245.8,
+        "tts_ttfb_ms": 63.9,
+        "ttfab_server_ms": 309.6,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 460,
+          "completion_tokens": 15
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 32.6,
+          "detect_to_cancel_ms": 0.1,
+          "generation_stopped_ms": 0.9,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.5,
+          "pause_lead_ms": 32.1,
+          "onset_seq": 11684
+        },
+        "user_text": "What?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_color_change",
+      "tests": "recency: colour changed while speaking",
+      "turn": 101,
+      "false_starts": 0,
+      "ttfab_ms": 326.2,
+      "ttfab_vad_ms": 326.2,
+      "vad_eos_offset_ms": 0,
+      "reply": "The shape is blue.",
+      "false_pauses": 0,
+      "correct": true,
+      "server": {
+        "asr_final_ms": 50.9,
+        "eou_commit_ms": 220.7,
+        "run_start_ms": 51.0,
+        "vision_select_ms": 13.8,
+        "llm_ttft_ms": 150.5,
+        "first_phrase_ms": 275.6,
+        "tts_ttfb_ms": 49.8,
+        "ttfab_server_ms": 325.5,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 575,
+          "completion_tokens": 6
+        },
+        "barge_in": null,
+        "user_text": "What color is the shape right now?"
+      },
+      "run": 2
+    },
+    {
+      "scenario": "v_order",
+      "tests": "order of two views",
+      "turn": 103,
+      "false_starts": 0,
+      "error": "agent answered before the question ended (mid-utterance pause > EOU)",
+      "reply": "",
+      "false_pauses": 1,
+      "correct": false,
+      "server": {
+        "asr_final_ms": 93.8,
+        "eou_commit_ms": 220.3,
+        "run_start_ms": 94.0,
+        "vision_select_ms": 0.4,
+        "llm_ttft_ms": 141.3,
+        "first_phrase_ms": 298.2,
+        "tts_ttfb_ms": 52.0,
+        "ttfab_server_ms": 350.2,
+        "images": 1,
+        "speculative": true,
+        "usage": {
+          "prompt_tokens": 487,
+          "completion_tokens": 9
+        },
+        "barge_in": {
+          "onset_to_detect_ms": 32.6,
+          "detect_to_cancel_ms": 0.1,
+          "generation_stopped_ms": 0.3,
+          "audio_chunks_dropped_server": 0,
+          "onset_to_pause_ms": 0.3,
+          "pause_lead_ms": 32.3,
+          "onset_seq": 12142
+        },
+        "user_text": "What did I show you first?"
+      },
+      "run": 2
+    }
+  ]
+}
