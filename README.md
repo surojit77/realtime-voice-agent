@@ -133,6 +133,40 @@ you are from each service.
 
 ## 2. Architecture
 
+```mermaid
+flowchart TD
+    CAM["Webcam<br/>JPEG frames, 1–5 fps set by the server"]
+    MIC["Microphone<br/>16 kHz PCM, 32 ms frames"]
+    VIS["Adaptive keyframes<br/>change detection · fresh frame when you pause<br/>up to 2 views tiled at 320 px"]
+    ASR["Silero VAD + Deepgram Nova-3<br/>voice activity · streaming speech-to-text"]
+    TURN["Turn manager<br/>end of turn · speculative start · barge-in"]
+    VLM["Vision-language model<br/>Qwen3-VL-2B · vLLM on an NVIDIA L4 (Modal)<br/>or Groq qwen3.8-27b without a GPU"]
+    CHUNK["Streaming phrase chunker<br/>first phrase within 60 ms"]
+    TTS["Deepgram Aura TTS<br/>streaming voice"]
+    OUT["Audio response<br/>flushable browser playback"]
+
+    CAM --> VIS
+    MIC --> ASR
+    ASR --> TURN
+    VIS --> VLM
+    TURN --> VLM
+    VLM --> CHUNK
+    CHUNK --> TTS
+    TTS --> OUT
+    MIC -. "you talk over the agent" .-> TURN
+    TURN -. "pause in ~1 ms · cancel in ~33 ms" .-> TTS
+
+    classDef model fill:#e8f2f0,stroke:#7aa79c,color:#111
+    class VLM model
+```
+
+Median time per stage in the final 80-question run (Modal L4): transcript final **70 ms**, model first word **172 ms**,
+first phrase **72 ms** later, voice first audio **99 ms**. Total to first audio: **418 ms** median. The model starts on
+the transcript's first draft, so the stages overlap.
+
+<details>
+<summary>Detailed data flow</summary>
+
 ```
  Browser                                    Server (one Session per WebSocket, all asyncio)
  mic  -> AudioWorklet -> 16 kHz PCM, 32 ms -+
@@ -141,6 +175,8 @@ you are from each service.
                                             |                           +-> turn manager: end of turn, speculation, barge-in
  speaker <- AudioWorklet (flushable) <------+<- output writer <- response run: pick views -> VLM stream -> phrase chunker -> TTS stream
 ```
+
+</details>
 
 - **Decoupled stages.** Ingestion, perception, the response and output rendering are separate asyncio tasks connected by an event bus. None of them waits on another.
 - **One turn manager.** A single coroutine handles every control event in order, so turn state has no race conditions.
@@ -151,9 +187,9 @@ you are from each service.
 
 | Phase | Key techniques | Code |
 |---|---|---|
-| 1. Streaming ingestion + VAD | Two transports: binary WebSocket protocol with client sequence numbers (latency measured on the client's own clock), or WebRTC (Opus mic and voice tracks, data channel for frames and control); Silero VAD v6 on onnxruntime (no PyTorch); hysteresis segmenter; 220 ms end of turn with resume and unfinished-sentence guards, or Deepgram Flux turn detection; origin check | `app/main.py`, `app/rtc.py`, `app/audio/vad.py` |
-| 2. Visual buffering + tokens | Server sets the camera rate (1 to 5 fps); 1/8-scale JPEG decode into a YCbCr thumbnail (0.7 ms per frame); keyframes on change, robust to exposure drift; views from the user's speech start, tiled into one labelled image (flat token cost) | `app/vision/frame_buffer.py` |
-| 3. Pipelined inference | Streaming ASR flushed at the first silent frame; **speculative response** during the end-of-turn wait (or on Flux's eager end of turn), audio held behind a gate; **provider race** across Groq and Gemini; first phrase cut at the first clause; persistent TTS WebSocket; `PIPELINE=sequential` baseline for comparison | `app/session.py`, `app/chunker.py`, `app/providers/` |
+| 1. Streaming ingestion + VAD | Two transports: binary WebSocket protocol with client sequence numbers (latency measured on the client's own clock), or WebRTC (Opus mic and voice tracks, data channel for frames and control); Silero VAD v6 on onnxruntime (no PyTorch); hysteresis segmenter; 220 ms end of turn with resume and unfinished-sentence guards (trailing words, lone openers like "Now.", short unpunctuated fragments wait 400 ms longer), or Deepgram Flux turn detection; origin check | `app/main.py`, `app/rtc.py`, `app/audio/vad.py` |
+| 2. Visual buffering + tokens | Server sets the camera rate (1 to 5 fps); 1/8-scale JPEG decode into a YCbCr thumbnail (0.7 ms per frame); keyframes on change, robust to exposure drift; a fresh frame requested the moment the user pauses (`capture_now`); up to 2 views from the user's speech, at 320 px, tiled into one labelled image | `app/vision/frame_buffer.py` |
+| 3. Pipelined inference | Streaming ASR flushed at the first silent frame; **speculative response** during the end-of-turn wait (with a self-hosted model, already on the transcript's first draft), audio held behind a gate; self-hosted **Qwen3-VL-2B on vLLM** (Modal L4 or Kaggle) or hosted Groq, with a **provider race** across Groq and Gemini; first phrase cut at the first clause or after at most 60 ms; one retry on a model server error; persistent TTS WebSocket; `PIPELINE=sequential` baseline for comparison | `app/session.py`, `app/chunker.py`, `app/providers/` |
 | 4. Barge-in + optimisation | Two stages: the first likely-speech frame pauses the voice (resumes on a false alarm); 2 frames of clear speech cancel generation and synthesis without network waits, drop queued audio and flush the client buffer; history keeps only what was heard; rate-limit cooldown with a spoken notice; first-token timeout | `app/session.py`, `app/output.py`, `web/` |
 
 ---
