@@ -161,6 +161,8 @@ class Settings:
             "tiled side by side they are numbered 1, 2, ...; the highest number (right-most, or the last "
             "image) is what the camera shows right now, earlier ones show what happened while the user "
             "was talking. Never mention the numbering or tiling. "
+            "The person in front of the camera is the user: speak to them as \"you\" "
+            "(\"You are holding a pen\", never \"I am holding\"). "
             "A question about something the user showed earlier (a moment ago, before, first) is "
             "about the conversation so far: answer it from the earlier turns even if the current "
             "view no longer shows it. "
