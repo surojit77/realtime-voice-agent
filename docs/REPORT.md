@@ -6,15 +6,15 @@ Topcoder challenge: Real-Time Multimodal Voice Agent (Sub-500 ms Video-to-Speech
 
 The agent streams webcam video and microphone audio over WebSockets (or WebRTC) and answers questions about what the camera sees in spoken replies. When the user talks over it, it pauses its voice within about 2 ms of the first frame of their speech and cancels generation within about 34 ms.
 
-The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. The fastest setup, a self-hosted Qwen3-VL-2B on a Modal L4 GPU in US East (free monthly credit), reached a **median time to first audio byte (TTFAB) of 472 ms** (mean 452 ms, p95 535 ms, fastest 285 ms; 16 of 24 answers under 500 ms), with all 21 graded answers correct. The target is therefore met on the median, but not for every answer. The no-GPU default (Groq, 320 px views, Deepgram voice) measured 755 ms and 818 ms on two days, with 14/14 and 13/14 correct. Section 12 shows how hosting, picture size, the voice service, the model, the GPU and turn-taking each changed the result.
+The final benchmark ran on 13 December, with the server and benchmark client in a GitHub Codespace in US East, 4–6 ms from all services. The fastest setup, a self-hosted Qwen3-VL-2B on a Modal L4 GPU in US East (free monthly credit), reached a **median time to first audio byte (TTFAB) of 418 ms** over 80 questions (mean 413 ms, p95 491 ms, p99 521 ms, fastest 213 ms), with **78 of 80 answers under 500 ms** and all 70 graded answers correct. The no-GPU default (Groq, 320 px views, Deepgram voice) measured 755 ms and 818 ms on two days, with 14/14 and 13/14 correct. Section 12 shows how hosting, picture size, the voice service, the model, the GPU and turn-taking each changed the result.
 
 | Requirement | Target | Measured | Met |
 | --- | --- | --- | --- |
-| TTFAB | < 500 ms | median 472 ms, mean 452 ms, p95 535 ms (n = 24; Modal L4, Qwen3-VL-2B, US East). No-GPU default (Groq): 755–818 ms. From India on 11 December: 991 ms | Yes (median); 8 of 24 answers above 500 ms |
-| Barge-in: voice paused | < 150 ms | 0.7–3.8 ms after the first frame of the interrupting speech (n = 10); about 35 ms after its first sound, counting the 32 ms frame | Yes |
-| Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 9; one impossible reading excluded); about 65 ms after the first sound | Yes |
+| TTFAB | < 500 ms | median 418 ms, mean 413 ms, p95 491 ms, 78 of 80 answers under 500 ms (Modal L4, Qwen3-VL-2B, US East). No-GPU default (Groq): 755–818 ms. From India on 11 December: 991 ms | Yes (with a GPU) |
+| Barge-in: voice paused | < 150 ms | 0.7–2.9 ms after the first frame of the interrupting speech (n = 10, final run); about 35 ms after its first sound, counting the 32 ms frame | Yes |
+| Barge-in: generation and synthesis cancelled | < 150 ms | 31.5–34.4 ms after the first frame (n = 10, final run); about 65 ms after the first sound | Yes |
 | Server cancel of generation + synthesis | as fast as possible | 0.3 ms | Yes |
-| Visual-verbal accuracy | correct answers | 21/21 in the Modal L4 run; 14/14 and 13/14 in the two Groq default runs (one real miss); synthetic test scenes, small samples | Yes |
+| Visual-verbal accuracy | correct answers | 70/70 in the final 80-question run (Modal L4); 14/14 and 13/14 in the two Groq default runs (one real miss); synthetic test scenes | Yes |
 | Visual compute saving | fewer frames processed | 84% of frames not kept as keyframes; 99% within the change threshold of a kept keyframe (thumbnail-similarity proxy) | Yes |
 | Images sent to the model | fewer tokens | 1 tiled image per turn, 90% fewer than sending every frame | Yes |
 | VAD precision (offline test) | precise detection | frame precision 0.975, F1 0.938; 9 / 9 utterances detected | Yes |
@@ -379,17 +379,22 @@ The same Qwen3-VL-2B model ran on an NVIDIA L4 on Modal in US East (`deploy/moda
 | Run | Median | Mean | p95 | Fastest | Under 500 ms | Accuracy |
 | --- | --- | --- | --- | --- | --- | --- |
 | First | 480 ms | 464 ms | 537 ms | 280 ms | 13 of 21 | 18/21 |
-| **After the end-of-turn fix** | **472 ms** | **452 ms** | **535 ms** | **285 ms** | **16 of 24** | **21/21** |
+| After the end-of-turn fix | 472 ms | 452 ms | 535 ms | 285 ms | 16 of 24 | 21/21 |
+| **After the first-phrase timer fix, 80 questions** | **418 ms** | **413 ms** | **491 ms** | **213 ms** | **78 of 80** | **70/70** |
 
 Stage medians of the final run: transcript final 113 ms, the model's first word **111 ms** (against 220–399 ms on Kaggle's T4), phrase buffering 119 ms, voice first audio 130 ms. Starting on the transcript's first draft overlaps the transcript with the model, so the stages add up to more than the total. Slowest questions on average: `two_views` (536 ms, two views to read) and the reply before an interruption (521 ms); fastest `number_card` (318 ms).
 
 **A turn-taking problem the speed exposed.** In the first run all three `scene_change` questions failed with "agent answered before the question ended". The test question is "Now... what shape am I showing you right now?", with a natural pause after "Now". The recogniser wrote that first part as "Now." with a full stop, so the agent treated it as a finished question. On slower setups the speaker had resumed before any audio was ready; on the L4 the answer was ready within the pause. A lone opener ("Now", "So", "Okay", "Well" ...) now counts as an unfinished question whatever its punctuation, so the agent waits the extra 400 ms (`EOU_INCOMPLETE_EXTRA_MS`) for the rest. After the fix all three passed, in 379–386 ms.
 
-**The first-phrase time limit restarted itself.** Phrase buffering stayed about 119 ms even with the 60 ms limit. When the limit passed before two whole words had arrived, the code started a new 60 ms wait instead of speaking at the next word. It now speaks as soon as the second word is complete (regression test). This is not yet measured live; it should take roughly 40–60 ms off most answers.
+**The first-phrase time limit restarted itself.** Phrase buffering stayed about 119 ms even with the 60 ms limit. When the limit passed before two whole words had arrived, the code started a new 60 ms wait instead of speaking at the next word. It now speaks as soon as the second word is complete (regression test).
+
+**Final run, 80 questions** (10 runs of the 8 scenarios, [raw results](results/modal-l4-final-80/)). Stage medians: transcript final 70 ms, model first word 172 ms, phrase buffering **72 ms** (119 ms before the timer fix), voice first audio 99 ms. Interruptions: voice paused 0.7–2.9 ms and reply cancelled 31.5–34.4 ms after the first speech frame (n = 10). Per question, median (slowest): `number_card` 269 (362), `scene_change` 396 (426), `shape_color` 407 (417), `memory_recall` 424 (472), `memory_set` 424 (468), `read_word` 449 (494), `two_views` 465 (556), reply before an interruption 469 (521) ms. Only two answers took longer than 500 ms: one `two_views` (556 ms, two views to read) and one reply before an interruption (521 ms).
+
+What changed from the 472 ms run: the timer fix took about 47 ms off phrase buffering, and Deepgram was in a faster phase (transcript 113 → 70 ms, voice 130 → 99 ms). The model's first word was slower (111 → 172 ms). Part of the 54 ms improvement is therefore the fix and part is Deepgram's hour-to-hour speed, as seen throughout this section.
 
 ### Decision and remaining gap
 
-The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice; they work for anyone with free API keys and no GPU. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The fastest measured setup is the self-hosted Qwen3-VL-2B on a Modal L4 (median 472 ms), which needs a GPU (Modal's free monthly credit covers about 35 hours on an L4).
+The defaults are now Groq with 320 px views, at most 2 views per question, and the Deepgram Aura voice; they work for anyone with free API keys and no GPU. Deepgram's voice starts about 17 ms sooner than Cartesia's, has a shorter slow tail, needs no separate account, and Cartesia's free credits ran out during benchmarking (every reply failed with HTTP 402 once they did). The fastest measured setup is the self-hosted Qwen3-VL-2B on a Modal L4 (median 418 ms, 78 of 80 answers under 500 ms), which needs a GPU (Modal's free monthly credit covers about 35 hours on an L4).
 
 Speech-to-text, the first phrase and the voice add up to about 300 ms, so under 500 ms needs a vision model that returns its first token for a new image question in under about 200 ms. Options, in order of expected gain:
 1. A faster GPU for the self-hosted model (A10G, L4 or better). The model's own compute, not the network, is the bottleneck on the T4.

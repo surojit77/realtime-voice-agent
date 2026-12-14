@@ -9,7 +9,7 @@
      git pull
      TTS_PROVIDER=deepgram VISION_MAX_SIDE=320 VISION_MAX_IMAGES=2 python -m uvicorn app.main:app --port 8000
      ```
-  3. Second terminal: `python -m bench.run_benchmark --runs 1 --gap 2`. This warms everything up and should show a median around 470 ms.
+  3. Second terminal: `python -m bench.run_benchmark --runs 1 --gap 2`. This warms everything up and should show a median around 420–470 ms.
   4. Open the **Ports** tab, then open port 8000 in the browser. Keep **Transport: WebSocket**.
   5. After recording: `modal app stop rtva-vision`, because the GPU uses credit while it runs.
   - Without a GPU, start the server with `LLM_PROVIDER=groq` instead (755–818 ms, free-tier rate limits).
@@ -29,8 +29,8 @@
 | 1:35–1:55 | Memory | Put the objects down. Ask: "What was the first thing I showed you?" "What it said about earlier views stays in the conversation, so it can answer about things no longer on camera." |
 | 1:55–2:25 | Barge-in | Ask: "Describe everything you can see in detail." After about 2 seconds say "Stop." "The voice pauses on the first audio frame that sounds like speech, and the reply is cancelled after two frames, about 35 milliseconds later." Point at the barge-in figure. |
 | 2:25–2:50 | Vision stats line | Point at frames received vs keyframes, and images sent vs naive. "Most frames are skipped; each question sends one small tiled image, so the model has fewer pixels to read." |
-| 2:50–3:35 | README results table | "Measured next to the server: a median of 472 milliseconds to first audio, under the 500 millisecond target, with every graded answer correct. Not every answer is under 500: about two in three are, and the 95th percentile is 535. Without a GPU, using Groq, it is 755 to 818. Interruptions stop the voice within about a millisecond of the first speech frame." |
-| 3:35–3:50 | Report, section 12 | "The report breaks down every stage. Moving next to the services, smaller pictures, a smaller model, a faster GPU and better turn-taking took the median from 991 to 472 milliseconds." |
+| 2:50–3:35 | README results table | "Measured next to the server over 80 questions: a median of 418 milliseconds to first audio, 78 of 80 answers under the 500 millisecond target, and every graded answer correct. Without a GPU, using Groq, it is 755 to 818. Interruptions stop the voice within about a millisecond of the first speech frame and cancel the reply in about 33." |
+| 3:35–3:50 | Report, section 12 | "The report breaks down every stage. Moving next to the services, smaller pictures, a smaller model, a faster GPU and better turn-taking took the median from 991 to 418 milliseconds." |
 | 3:50–4:00 | Repository page | "Everything is reproducible: the benchmark, the Codespaces setup, the Kaggle notebook and the tests are in the repository." |
 
 **If a rate-limit notice plays:** keep recording. It shows the graceful handling. Wait the seconds it says, then continue.
