@@ -114,6 +114,7 @@ Groq's free tier allows about 7,000 input tokens per minute, roughly 2 to 3 ques
 
 [docs/CODESPACES.md](docs/CODESPACES.md) runs the agent for free in a GitHub Codespace in US East,
 next to the APIs (the repository includes a `.devcontainer`; keys go in Codespaces secrets).
+[docs/MODAL.md](docs/MODAL.md) runs the self-hosted vision model on Modal (free monthly credits, an L4 GPU in US East, no waiting list): the alternative to the Kaggle notebook.
 [docs/AWS.md](docs/AWS.md) has two setups. The first runs the agent on a small US server next to the
 speech, vision and voice APIs, which works on the AWS Free plan. The second also runs an open vision
 model (Qwen3-VL through vLLM) on the same GPU machine, which removes the network hop and the
